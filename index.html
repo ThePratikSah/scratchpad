@@ -74,70 +74,175 @@
           </button>
 
           <button
+            id="shortcuts-btn"
+            class="icon-btn subtle"
+            title="Keyboard shortcuts (⌘/)"
+            aria-label="Keyboard shortcuts"
+            aria-expanded="false"
+            aria-controls="shortcuts-modal-backdrop"
+          >
+            ?
+          </button>
+
+          <button
             id="settings-btn"
             class="icon-btn subtle"
-            title="Editor options (⌘,)"
-            aria-label="Editor options"
+            title="Editor settings (⌘,)"
+            aria-label="Editor settings"
             aria-expanded="false"
-            aria-controls="settings-popover"
+            aria-controls="settings-modal-backdrop"
           >
             ⚙
           </button>
         </div>
       </header>
 
-      <div id="settings-popover" class="settings-popover hidden" role="dialog" aria-label="Editor options">
-        <div class="settings-row">
-          <span class="settings-label">Font Size</span>
-          <div class="stepper">
-            <button id="font-dec-btn" class="stepper-btn" title="Decrease font size (⌘-)">−</button>
-            <span id="font-size-val" class="stepper-val">14px</span>
-            <button id="font-inc-btn" class="stepper-btn" title="Increase font size (⌘+)">+</button>
+      <div id="settings-modal-backdrop" class="modal-backdrop hidden">
+        <div
+          id="settings-modal"
+          class="modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-modal-title"
+        >
+          <div class="modal-header">
+            <h2 id="settings-modal-title" class="modal-title">Editor Settings</h2>
+            <button
+              id="close-settings-btn"
+              class="icon-btn subtle"
+              aria-label="Close editor settings"
+            >
+              ×
+            </button>
+          </div>
+
+          <div class="modal-body">
+            <div class="settings-section-title">Typography</div>
+
+            <div class="settings-row">
+              <span class="settings-label">Font Size</span>
+              <div class="stepper">
+                <button id="font-dec-btn" class="stepper-btn" title="Decrease font size (⌘-)">−</button>
+                <span id="font-size-val" class="stepper-val">14px</span>
+                <button id="font-inc-btn" class="stepper-btn" title="Increase font size (⌘+)">+</button>
+              </div>
+            </div>
+
+            <div class="settings-row">
+              <label for="font-family-select" class="settings-label">Font Family</label>
+              <select id="font-family-select" class="settings-select">
+                <option value="system">System Mono</option>
+                <option value="sf-mono">SF Mono</option>
+                <option value="menlo">Menlo</option>
+                <option value="jetbrains">JetBrains Mono</option>
+              </select>
+            </div>
+
+            <div class="settings-row">
+              <span class="settings-label">Tab Size</span>
+              <div class="segmented" role="group" aria-label="Tab size">
+                <button id="tab-2-btn" class="seg-btn" data-tab-size="2">2</button>
+                <button id="tab-4-btn" class="seg-btn" data-tab-size="4">4</button>
+              </div>
+            </div>
+
+            <div class="modal-divider"></div>
+            <div class="settings-section-title">Behavior</div>
+
+            <label class="settings-row clickable">
+              <span class="settings-label">Word Wrap</span>
+              <input id="wrap-toggle" type="checkbox" class="settings-check" />
+            </label>
+
+            <label class="settings-row clickable">
+              <span class="settings-label">Line Numbers</span>
+              <input id="linenum-toggle" type="checkbox" class="settings-check" />
+            </label>
+
+            <label class="settings-row clickable">
+              <span class="settings-label">Highlight Active Line</span>
+              <input id="activeline-toggle" type="checkbox" class="settings-check" />
+            </label>
+
+            <label class="settings-row clickable">
+              <span class="settings-label">Auto-Close Brackets</span>
+              <input id="brackets-toggle" type="checkbox" class="settings-check" />
+            </label>
+
+            <label class="settings-row clickable">
+              <span class="settings-label">Word & Keyword Suggestions</span>
+              <input id="autocomplete-toggle" type="checkbox" class="settings-check" />
+            </label>
           </div>
         </div>
+      </div>
 
-        <div class="settings-row">
-          <label for="font-family-select" class="settings-label">Font</label>
-          <select id="font-family-select" class="settings-select">
-            <option value="system">System Mono</option>
-            <option value="sf-mono">SF Mono</option>
-            <option value="menlo">Menlo</option>
-            <option value="jetbrains">JetBrains Mono</option>
-          </select>
-        </div>
+      <div id="shortcuts-modal-backdrop" class="modal-backdrop hidden">
+        <div
+          id="shortcuts-modal"
+          class="modal modal-compact"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="shortcuts-modal-title"
+        >
+          <div class="modal-header">
+            <h2 id="shortcuts-modal-title" class="modal-title">Keyboard Shortcuts</h2>
+            <button
+              id="close-shortcuts-btn"
+              class="icon-btn subtle"
+              aria-label="Close keyboard shortcuts"
+            >
+              ×
+            </button>
+          </div>
 
-        <div class="settings-row">
-          <span class="settings-label">Tab Size</span>
-          <div class="segmented" role="group" aria-label="Tab size">
-            <button id="tab-2-btn" class="seg-btn" data-tab-size="2">2</button>
-            <button id="tab-4-btn" class="seg-btn" data-tab-size="4">4</button>
+          <div class="modal-body shortcuts-list">
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Run code</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>↵</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Stop running process</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>.</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">New rough sheet</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>N</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Close sheet</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>W</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Show / hide Output panel</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>J</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Clear output</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>K</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Flush auto-save</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>S</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Editor settings</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>,</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Keyboard shortcuts</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>/</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Zoom font size</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>+</kbd> <kbd>⌘</kbd><kbd>−</kbd> <kbd>⌘</kbd><kbd>0</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Accept suggestion / indent</span>
+              <span class="shortcut-keys"><kbd>Tab</kbd></span>
+            </div>
           </div>
         </div>
-
-        <label class="settings-row clickable">
-          <span class="settings-label">Word Wrap</span>
-          <input id="wrap-toggle" type="checkbox" class="settings-check" />
-        </label>
-
-        <label class="settings-row clickable">
-          <span class="settings-label">Line Numbers</span>
-          <input id="linenum-toggle" type="checkbox" class="settings-check" />
-        </label>
-
-        <label class="settings-row clickable">
-          <span class="settings-label">Highlight Active Line</span>
-          <input id="activeline-toggle" type="checkbox" class="settings-check" />
-        </label>
-
-        <label class="settings-row clickable">
-          <span class="settings-label">Auto-Close Brackets</span>
-          <input id="brackets-toggle" type="checkbox" class="settings-check" />
-        </label>
-
-        <label class="settings-row clickable">
-          <span class="settings-label">Word & Keyword Suggestions</span>
-          <input id="autocomplete-toggle" type="checkbox" class="settings-check" />
-        </label>
       </div>
 
       <main id="workspace" class="workspace split-right">

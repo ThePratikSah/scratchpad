@@ -133,7 +133,8 @@ brew install go php node ruby openjdk kotlin
 | `Cmd + J` | Show / hide the Output panel |
 | `Cmd + K` | Clear output log |
 | `Cmd + S` | Flush auto-save immediately |
-| `Cmd + ,` | Open / close Editor Options popover (`⚙`) |
+| `Cmd + ,` | Open / close Editor Settings modal (`⚙`) |
+| `Cmd + /` | Open / close Keyboard Shortcuts modal (`?`) |
 | `Cmd + =` / `Cmd + -` / `Cmd + 0` | Increase / decrease / reset editor font size |
 | `Tab` | Accept autocomplete suggestion (or indent when popup is closed) |
 | Double-click tab | Rename a sheet |
@@ -142,7 +143,7 @@ brew install go php node ruby openjdk kotlin
 
 ## Editor Options & Persistence
 
-Click **`⚙`** (or press `Cmd+,`) to customize the editor live—all settings persist automatically:
+Click **`⚙`** (or press `Cmd+,`) to open the Editor Settings modal—all settings persist automatically:
 
 - **Font Size:** `11px` – `24px` (default `14px`)
 - **Font Family:** `System Mono`, `SF Mono`, `Menlo`, `JetBrains Mono`

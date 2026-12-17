@@ -19,8 +19,12 @@ const runBtnLabel = document.getElementById('run-btn-label') as HTMLSpanElement;
 const panelToggleBtn = document.getElementById('panel-toggle-btn') as HTMLButtonElement;
 const layoutToggleBtn = document.getElementById('layout-toggle-btn') as HTMLButtonElement;
 const themeToggleBtn = document.getElementById('theme-toggle-btn') as HTMLButtonElement;
+const shortcutsBtn = document.getElementById('shortcuts-btn') as HTMLButtonElement;
 const settingsBtn = document.getElementById('settings-btn') as HTMLButtonElement;
-const settingsPopoverEl = document.getElementById('settings-popover') as HTMLDivElement;
+const settingsBackdropEl = document.getElementById('settings-modal-backdrop') as HTMLDivElement;
+const closeSettingsBtn = document.getElementById('close-settings-btn') as HTMLButtonElement;
+const shortcutsBackdropEl = document.getElementById('shortcuts-modal-backdrop') as HTMLDivElement;
+const closeShortcutsBtn = document.getElementById('close-shortcuts-btn') as HTMLButtonElement;
 const fontDecBtn = document.getElementById('font-dec-btn') as HTMLButtonElement;
 const fontIncBtn = document.getElementById('font-inc-btn') as HTMLButtonElement;
 const fontSizeValEl = document.getElementById('font-size-val') as HTMLSpanElement;
@@ -594,26 +598,59 @@ themeToggleBtn.addEventListener('click', () => {
   applyTheme(!isDark);
 });
 
-function toggleSettingsPopover(force?: boolean): void {
-  const willShow =
-    typeof force === 'boolean' ? force : settingsPopoverEl.classList.contains('hidden');
-  settingsPopoverEl.classList.toggle('hidden', !willShow);
-  settingsBtn.classList.toggle('active', willShow);
-  settingsBtn.setAttribute('aria-expanded', String(willShow));
+function setModalOpen(
+  backdrop: HTMLDivElement,
+  trigger: HTMLButtonElement,
+  open: boolean,
+): void {
+  backdrop.classList.toggle('hidden', !open);
+  trigger.classList.toggle('active', open);
+  trigger.setAttribute('aria-expanded', String(open));
 }
 
-settingsBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  toggleSettingsPopover();
+function closeAllModals(refocusEditor = false): void {
+  setModalOpen(settingsBackdropEl, settingsBtn, false);
+  setModalOpen(shortcutsBackdropEl, shortcutsBtn, false);
+  if (refocusEditor) {
+    editor.focus();
+  }
+}
+
+function toggleModal(backdrop: HTMLDivElement, trigger: HTMLButtonElement): void {
+  const isCurrentlyOpen = !backdrop.classList.contains('hidden');
+  closeAllModals(false);
+  if (!isCurrentlyOpen) {
+    setModalOpen(backdrop, trigger, true);
+  } else {
+    editor.focus();
+  }
+}
+
+settingsBtn.addEventListener('click', () => {
+  toggleModal(settingsBackdropEl, settingsBtn);
 });
 
-settingsPopoverEl.addEventListener('click', (e) => {
-  e.stopPropagation();
+shortcutsBtn.addEventListener('click', () => {
+  toggleModal(shortcutsBackdropEl, shortcutsBtn);
 });
 
-document.addEventListener('click', () => {
-  if (!settingsPopoverEl.classList.contains('hidden')) {
-    toggleSettingsPopover(false);
+closeSettingsBtn.addEventListener('click', () => {
+  closeAllModals(true);
+});
+
+closeShortcutsBtn.addEventListener('click', () => {
+  closeAllModals(true);
+});
+
+settingsBackdropEl.addEventListener('click', (e) => {
+  if (e.target === settingsBackdropEl) {
+    closeAllModals(true);
+  }
+});
+
+shortcutsBackdropEl.addEventListener('click', (e) => {
+  if (e.target === shortcutsBackdropEl) {
+    closeAllModals(true);
   }
 });
 
@@ -725,10 +762,14 @@ splitResizerEl.addEventListener('pointerdown', (e) => {
 window.addEventListener(
   'keydown',
   (e) => {
-    if (e.key === 'Escape' && !settingsPopoverEl.classList.contains('hidden')) {
+    const anyModalOpen =
+      !settingsBackdropEl.classList.contains('hidden') ||
+      !shortcutsBackdropEl.classList.contains('hidden');
+
+    if (e.key === 'Escape' && anyModalOpen) {
       e.preventDefault();
-      toggleSettingsPopover(false);
-      editor.focus();
+      e.stopPropagation();
+      closeAllModals(true);
       return;
     }
 
@@ -765,10 +806,14 @@ window.addEventListener(
       e.stopPropagation();
       flushSaveNow();
       setStatus('Saved', 'ok');
-    } else if (e.key === ',' ) {
+    } else if (e.key === ',') {
       e.preventDefault();
       e.stopPropagation();
-      toggleSettingsPopover();
+      toggleModal(settingsBackdropEl, settingsBtn);
+    } else if (e.key === '/') {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleModal(shortcutsBackdropEl, shortcutsBtn);
     } else if (e.key === '=' || e.key === '+') {
       e.preventDefault();
       e.stopPropagation();
