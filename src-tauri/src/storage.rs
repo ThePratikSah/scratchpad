@@ -162,6 +162,19 @@ impl ScratchStore {
         meta.active_sheet_id = Some(id.to_string());
         self.save_meta(&meta)
     }
+
+    pub fn resolve_reveal_target(&self, sheet_id: Option<&str>) -> Result<(PathBuf, bool), String> {
+        if let Some(id) = sheet_id {
+            let file_path = self.sheet_path(id)?;
+            if file_path.exists() {
+                return Ok((file_path, true));
+            }
+        }
+        let sheets_dir = self.root_dir.join("sheets");
+        std::fs::create_dir_all(&sheets_dir)
+            .map_err(|e| format!("Failed to access {}: {e}", sheets_dir.display()))?;
+        Ok((sheets_dir, false))
+    }
 }
 
 fn now_millis() -> u64 {
@@ -235,6 +248,14 @@ mod tests {
         let ws3 = store.load_workspace().unwrap();
         assert_eq!(ws3.sheets.len(), 1);
         assert_eq!(ws3.active_sheet_id, "sheet-1");
+
+        let (reveal_file, is_file) = store.resolve_reveal_target(Some("sheet-1")).unwrap();
+        assert!(is_file);
+        assert!(reveal_file.ends_with("sheet-1.json"));
+
+        let (fallback_dir, is_file_missing) = store.resolve_reveal_target(Some("missing")).unwrap();
+        assert!(!is_file_missing);
+        assert!(fallback_dir.ends_with("sheets"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

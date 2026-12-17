@@ -43,6 +43,7 @@ const statusCursorEl = document.getElementById('status-cursor') as HTMLSpanEleme
 const statusIndentEl = document.getElementById('status-indent') as HTMLButtonElement;
 const statusLangEl = document.getElementById('status-lang') as HTMLSpanElement;
 const statusSaveEl = document.getElementById('status-save') as HTMLSpanElement;
+const openFinderBtn = document.getElementById('open-finder-btn') as HTMLButtonElement;
 const stdinToggleBtn = document.getElementById('stdin-toggle-btn') as HTMLButtonElement;
 const clearOutputBtn = document.getElementById('clear-output-btn') as HTMLButtonElement;
 const hideOutputBtn = document.getElementById('hide-output-btn') as HTMLButtonElement;
@@ -214,16 +215,15 @@ function scheduleSave(sheet: ScratchSheet): void {
   }, 300);
 }
 
-function flushSaveNow(): void {
+async function flushSaveNow(): Promise<void> {
   if (saveTimer !== null) {
     window.clearTimeout(saveTimer);
     saveTimer = null;
   }
   const sheet = getActiveSheet();
   if (sheet) {
-    void invoke('save_sheet', { sheet }).then(() => {
-      statusSaveEl.textContent = 'Saved';
-    });
+    await invoke('save_sheet', { sheet });
+    statusSaveEl.textContent = 'Saved';
   }
 }
 
@@ -659,6 +659,15 @@ autocompleteToggle.addEventListener('change', () => {
 
 statusIndentEl.addEventListener('click', () => {
   updateEditorOptions({ tabSize: editorOptions.tabSize === 4 ? 2 : 4 });
+});
+
+openFinderBtn.addEventListener('click', async () => {
+  try {
+    await flushSaveNow();
+    await invoke('open_saved_location', { sheetId: activeSheetId || null });
+  } catch (err) {
+    setStatus(String(err), 'err');
+  }
 });
 
 stdinToggleBtn.addEventListener('click', () => {

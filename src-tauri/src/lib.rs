@@ -86,6 +86,19 @@ fn set_active_sheet(id: String, store: State<'_, ScratchStore>) -> Result<(), St
     store.set_active_sheet(&id)
 }
 
+#[tauri::command]
+fn open_saved_location(sheet_id: Option<String>, store: State<'_, ScratchStore>) -> Result<(), String> {
+    let (target, reveal_file) = store.resolve_reveal_target(sheet_id.as_deref())?;
+    let mut cmd = std::process::Command::new("open");
+    if reveal_file {
+        cmd.arg("-R");
+    }
+    cmd.arg(&target)
+        .spawn()
+        .map_err(|e| format!("Failed to open Finder at {}: {e}", target.display()))?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(target_os = "macos")]
@@ -115,6 +128,7 @@ pub fn run() {
             save_sheet,
             delete_sheet,
             set_active_sheet,
+            open_saved_location,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Scratchpad");
