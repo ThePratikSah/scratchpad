@@ -2,7 +2,7 @@
 
 **A minimal, ultra-lightweight macOS "rough copy" for code.**
 
-Think of the rough notebook you used in school or college for quick math, algorithm practice, and throwaway ideas—built for programming. Open Scratchpad, pick a language, write a snippet, and run it against the compilers or interpreters already installed on your Mac. No project folders, no `Cargo.toml` / `package.json` boilerplate, no bundled runtimes, and no heavy IDE startup lag.
+Think of the rough notebook you used in school or college for quick math, algorithm practice, and throwaway ideas, built for programming. Open Scratchpad, pick a language, write a snippet, and run it against the compilers or interpreters already installed on your Mac. No project folders, no `Cargo.toml` / `package.json` boilerplate, no bundled runtimes, and no heavy IDE startup lag.
 
 Built with **Rust + Tauri v2** and **CodeMirror 6** (`~3.48 MiB` `.app` bundle / `1.82 MiB` `.dmg` installer).
 
@@ -97,7 +97,7 @@ Scratchpad automatically scans your `PATH` (including login-shell paths loaded f
 
 #### 2. Clone & Install Dependencies
 ```bash
-git clone <your-repo-url> scratchpad
+git clone https://github.com/ThePratikSah/scratchpad.git
 cd scratchpad
 pnpm install
 ```
