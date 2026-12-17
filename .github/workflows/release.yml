@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            label: Apple Silicon (M1–M4)
+          - target: x86_64-apple-darwin
+            label: Intel Mac
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build & publish macOS DMG (${{ matrix.label }})
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional: add Apple Developer secrets when ready for notarized builds:
+          # APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          # APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          # APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          # APPLE_ID: ${{ secrets.APPLE_ID }}
+          # APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'Scratchpad v__VERSION__'
+          releaseDraft: false
+          prerelease: false
+          args: --target ${{ matrix.target }} --bundles dmg
+          releaseBody: |
+            ## Scratchpad v__VERSION__ (macOS)
+
+            ### Download
+            - **Apple Silicon (M1 / M2 / M3 / M4):** `Scratchpad___VERSION___aarch64.dmg`
+            - **Intel Mac:** `Scratchpad___VERSION___x64.dmg`
+
+            ### Install
+            1. Open the `.dmg` and drag **Scratchpad** into **Applications**.
+            2. Because these builds are not signed with an Apple Developer ID yet, if macOS Gatekeeper says *"Scratchpad is damaged"* or *"cannot be verified"*, run once in Terminal after copying to `/Applications`:
+               ```bash
+               xattr -cr /Applications/Scratchpad.app
+               ```
+            3. Launch **Scratchpad** from Applications or Spotlight (`Cmd+Space`).

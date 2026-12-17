@@ -69,13 +69,18 @@ Scratchpad automatically scans your `PATH` (including login-shell paths loaded f
 
 ---
 
-### Option 1: Install from the `.dmg` (macOS)
+### Option 1: Download from GitHub Releases (macOS)
 
-1. Double-click `Scratchpad_0.1.0_aarch64.dmg` (located at `src-tauri/target/release/bundle/dmg/Scratchpad_0.1.0_aarch64.dmg` after building).
-2. Drag **Scratchpad** into your **Applications** folder.
-3. Eject the disk image and open **Scratchpad** from **Applications** or Spotlight (`Cmd+Space`).
-
-> **Note on unsigned local builds:** If you copy the `.app` or `.dmg` to another Mac and macOS warns that the developer cannot be verified, right-click **Scratchpad** in Applications → **Open** (or allow it under **System Settings → Privacy & Security → Open Anyway**).
+1. Go to the [Releases](https://github.com/ThePratikSah/scratchpad/releases) page and download the `.dmg` for your Mac:
+   - **Apple Silicon (M1–M4):** `Scratchpad_<version>_aarch64.dmg`
+   - **Intel Mac:** `Scratchpad_<version>_x64.dmg`
+2. Open the `.dmg` and drag **Scratchpad** into your **Applications** folder.
+3. Eject the disk image.
+4. *(First launch only — unsigned build)* If macOS Gatekeeper says *"Scratchpad is damaged"* or *"developer cannot be verified"*, clear the quarantine attribute once in Terminal:
+   ```bash
+   xattr -cr /Applications/Scratchpad.app
+   ```
+5. Open **Scratchpad** from **Applications** or Spotlight (`Cmd+Space`).
 
 ---
 
