@@ -183,6 +183,11 @@ async function loadLanguageExtension(languageId: string): Promise<Extension> {
       ext = java();
       break;
     }
+    case 'kotlin': {
+      const { kotlin } = await import('@codemirror/legacy-modes/mode/clike');
+      ext = StreamLanguage.define(kotlin);
+      break;
+    }
     case 'swift': {
       const { swift } = await import('@codemirror/legacy-modes/mode/swift');
       ext = StreamLanguage.define(swift);

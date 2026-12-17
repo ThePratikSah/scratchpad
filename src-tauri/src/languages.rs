@@ -177,6 +177,20 @@ pub const LANGUAGES: &[LanguageSpec] = &[
         },
     },
     LanguageSpec {
+        id: "kotlin",
+        name: "Kotlin",
+        extension: "kt",
+        source_filename: "main.kt",
+        candidates: &["kotlinc"],
+        install_hint: "Install Kotlin via `brew install kotlin`.",
+        starter_code: "fun main() {\n    println(\"Hello from Kotlin!\")\n}\n",
+        plan: ExecutionPlan::CompileAndRunWith {
+            compile_args: &["{src}", "-include-runtime", "-d", "{dir}/main.jar"],
+            runner_candidates: &["java"],
+            run_args: &["-jar", "{dir}/main.jar"],
+        },
+    },
+    LanguageSpec {
         id: "ruby",
         name: "Ruby",
         extension: "rb",
