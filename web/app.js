@@ -835,7 +835,7 @@ const shortcutMap = {
   j: 'panel',
   k: 'clear',
   ',': 'settings',
-  '/': 'shortcuts',
+  '/': 'comment',
 };
 
 function flashShortcutCard(id) {
@@ -852,7 +852,7 @@ document.querySelectorAll('.kbd-card').forEach((card) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (!e.metaKey) return;
+  if (!e.metaKey || e.shiftKey) return;
   const key = e.key === 'Enter' || e.key === '.' || e.key === ',' || e.key === '/' ? e.key : e.key.toLowerCase();
   const id = shortcutMap[key];
   if (id) {
