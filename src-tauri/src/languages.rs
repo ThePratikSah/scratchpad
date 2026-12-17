@@ -285,6 +285,30 @@ pub fn detect_all() -> HashMap<String, ResolvedLanguage> {
     map
 }
 
+pub fn find_language_by_id(id: &str) -> Option<&'static LanguageSpec> {
+    LANGUAGES.iter().find(|spec| spec.id == id)
+}
+
+/// Map a file extension (case-insensitive, without leading dot) to a supported language ID.
+pub fn language_id_from_extension(ext: &str) -> Option<&'static str> {
+    match ext.trim_start_matches('.').to_ascii_lowercase().as_str() {
+        "cpp" | "cc" | "cxx" | "hpp" | "hh" | "hxx" => Some("cpp"),
+        "c" | "h" => Some("c"),
+        "rs" => Some("rust"),
+        "go" => Some("go"),
+        "py" => Some("python"),
+        "js" | "mjs" | "cjs" => Some("javascript"),
+        "ts" | "mts" | "cts" => Some("typescript"),
+        "php" => Some("php"),
+        "swift" => Some("swift"),
+        "java" => Some("java"),
+        "kt" | "kts" => Some("kotlin"),
+        "rb" => Some("ruby"),
+        "sh" | "bash" | "zsh" => Some("shell"),
+        _ => None,
+    }
+}
+
 pub fn to_language_info_list(resolved: &HashMap<String, ResolvedLanguage>) -> Vec<LanguageInfo> {
     LANGUAGES
         .iter()
@@ -351,5 +375,15 @@ mod tests {
             shell.primary_bin.is_some(),
             "zsh or bash should be found on macOS"
         );
+    }
+
+    #[test]
+    fn maps_supported_extensions_to_language_ids() {
+        assert_eq!(language_id_from_extension("c"), Some("c"));
+        assert_eq!(language_id_from_extension("CPP"), Some("cpp"));
+        assert_eq!(language_id_from_extension(".rs"), Some("rust"));
+        assert_eq!(language_id_from_extension("kt"), Some("kotlin"));
+        assert_eq!(language_id_from_extension("zsh"), Some("shell"));
+        assert_eq!(language_id_from_extension("txt"), None);
     }
 }

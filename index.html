@@ -11,15 +11,40 @@
         <div class="traffic-spacer" data-tauri-drag-region></div>
 
         <div class="tabs-wrap" data-tauri-drag-region>
+          <div class="tab-actions">
+            <button
+              id="new-sheet-btn"
+              class="icon-btn"
+              title="New sheet (⌘N)"
+              aria-label="New sheet"
+            >
+              +
+            </button>
+            <button
+              id="open-file-btn"
+              class="icon-btn subtle"
+              title="Open file (⌘O)"
+              aria-label="Open file"
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 4.5C2 3.67 2.67 3 3.5 3H6.4L7.8 4.6H12.5C13.33 4.6 14 5.27 14 6.1V11.5C14 12.33 13.33 13 12.5 13H3.5C2.67 13 2 12.33 2 11.5V4.5Z"/>
+              </svg>
+            </button>
+            <button
+              id="save-file-btn"
+              class="icon-btn subtle"
+              title="Save file to disk (⌘⇧S)"
+              aria-label="Save file to disk"
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 2.5H11.2L13.5 4.8V12.5C13.5 13.05 13.05 13.5 12.5 13.5H3.5C2.95 13.5 2.5 13.05 2.5 12.5V3.5C2.5 2.95 2.95 2.5 3.5 2.5Z"/>
+                <path d="M5.5 2.5V5.8H10.2V2.5"/>
+                <path d="M5.2 13.5V9.2H10.8V13.5"/>
+              </svg>
+            </button>
+          </div>
+          <span class="tab-actions-divider" aria-hidden="true"></span>
           <div id="tabs-list" class="tabs-list" role="tablist" aria-label="Scratch sheets"></div>
-          <button
-            id="new-sheet-btn"
-            class="icon-btn"
-            title="New sheet (⌘N)"
-            aria-label="New sheet"
-          >
-            +
-          </button>
         </div>
 
         <div class="controls" data-tauri-drag-region>
@@ -76,7 +101,7 @@
           <button
             id="shortcuts-btn"
             class="icon-btn subtle"
-            title="Keyboard shortcuts (⌘/)"
+            title="Keyboard shortcuts (⌘?)"
             aria-label="Keyboard shortcuts"
             aria-expanded="false"
             aria-controls="shortcuts-modal-backdrop"
@@ -210,6 +235,10 @@
               <span class="shortcut-keys"><kbd>⌘</kbd><kbd>N</kbd></span>
             </div>
             <div class="shortcut-row">
+              <span class="shortcut-desc">Open existing file</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>O</kbd></span>
+            </div>
+            <div class="shortcut-row">
               <span class="shortcut-desc">Quick sheet switcher</span>
               <span class="shortcut-keys"><kbd>⌘</kbd><kbd>P</kbd></span>
             </div>
@@ -230,16 +259,24 @@
               <span class="shortcut-keys"><kbd>⌘</kbd><kbd>K</kbd></span>
             </div>
             <div class="shortcut-row">
-              <span class="shortcut-desc">Flush auto-save</span>
+              <span class="shortcut-desc">Save file / flush auto-save</span>
               <span class="shortcut-keys"><kbd>⌘</kbd><kbd>S</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Save file as…</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>S</kbd></span>
             </div>
             <div class="shortcut-row">
               <span class="shortcut-desc">Editor settings</span>
               <span class="shortcut-keys"><kbd>⌘</kbd><kbd>,</kbd></span>
             </div>
             <div class="shortcut-row">
-              <span class="shortcut-desc">Keyboard shortcuts</span>
+              <span class="shortcut-desc">Toggle line comment</span>
               <span class="shortcut-keys"><kbd>⌘</kbd><kbd>/</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Keyboard shortcuts</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>/</kbd></span>
             </div>
             <div class="shortcut-row">
               <span class="shortcut-desc">Zoom font size</span>
@@ -272,6 +309,45 @@
             />
           </div>
           <div id="switcher-list" class="switcher-list" role="listbox"></div>
+        </div>
+      </div>
+
+      <div id="close-confirm-backdrop" class="modal-backdrop hidden">
+        <div
+          id="close-confirm-modal"
+          class="modal modal-compact"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="close-confirm-title"
+          aria-describedby="close-confirm-message"
+        >
+          <div class="modal-header">
+            <h2 id="close-confirm-title" class="modal-title">Unsaved Changes</h2>
+            <button
+              id="close-confirm-x-btn"
+              class="icon-btn subtle"
+              title="Cancel (Esc)"
+              aria-label="Cancel close"
+            >
+              ×
+            </button>
+          </div>
+          <div class="modal-body">
+            <p id="close-confirm-message" class="modal-confirm-message"></p>
+            <div class="modal-actions">
+              <button id="close-confirm-discard" type="button" class="modal-btn modal-btn-danger">
+                Discard
+              </button>
+              <div class="modal-actions-right">
+                <button id="close-confirm-cancel" type="button" class="modal-btn">
+                  Cancel
+                </button>
+                <button id="close-confirm-save" type="button" class="modal-btn modal-btn-primary">
+                  Save…
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

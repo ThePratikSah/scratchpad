@@ -142,21 +142,24 @@ brew install go php node ruby openjdk kotlin
 
 ## Keyboard Shortcuts & Controls
 
-Press **`Cmd + /`** (or click **`?`** in the top-right bar) anytime inside the app to open the shortcuts cheat sheet:
+Press **`Cmd + Shift + /`** (**`Cmd + ?`**) or click **`?`** in the top-right bar anytime inside the app to open the shortcuts cheat sheet:
 
 | Shortcut | Action |
 | :--- | :--- |
 | `Cmd + Enter` | Run active sheet (opens Output panel if hidden) |
 | `Cmd + .` | Stop currently running process |
 | `Cmd + N` or `Cmd + T` | Create a new rough sheet |
+| `Cmd + O` | Open an existing source file from disk |
 | `Cmd + P` | Open Quick Sheet Switcher |
-| `Cmd + W` | Close current sheet (resets to a clean sheet if it's the last tab) |
+| `Cmd + W` | Close current sheet (prompts Save / Discard / Cancel if modified) |
 | `Cmd + F` | Find & replace in current sheet |
 | `Cmd + J` | Show / hide the Output panel |
 | `Cmd + K` | Clear output log for the active sheet |
-| `Cmd + S` | Flush auto-save immediately |
+| `Cmd + S` | Save linked file to disk or flush JSON auto-save |
+| `Cmd + Shift + S` | Save current sheet as a source file on disk (`Save As…`) |
 | `Cmd + ,` | Open / close Editor Settings modal (`⚙`) |
-| `Cmd + /` | Open / close Keyboard Shortcuts modal (`?`) |
+| `Cmd + /` | Comment / uncomment current line or selection |
+| `Cmd + Shift + /` | Open / close Keyboard Shortcuts modal (`?`) |
 | `Cmd + =` / `Cmd + -` / `Cmd + 0` | Increase / decrease / reset editor font size |
 | `Tab` | Accept autocomplete suggestion (or indent when popup is closed) |
 | Double-click tab | Rename a sheet |

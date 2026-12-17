@@ -5,13 +5,17 @@ import type {
   EditorFontPreset,
   EditorOptions,
   LanguageInfo,
+  OpenedFileResult,
   RunEvent,
+  SavedFileResult,
   ScratchSheet,
   WorkspaceData,
 } from './types';
 
 const tabsListEl = document.getElementById('tabs-list') as HTMLDivElement;
 const newSheetBtn = document.getElementById('new-sheet-btn') as HTMLButtonElement;
+const openFileBtn = document.getElementById('open-file-btn') as HTMLButtonElement;
+const saveFileBtn = document.getElementById('save-file-btn') as HTMLButtonElement;
 const languageSelect = document.getElementById('language-select') as HTMLSelectElement;
 const refreshLangsBtn = document.getElementById('refresh-langs-btn') as HTMLButtonElement;
 const runBtn = document.getElementById('run-btn') as HTMLButtonElement;
@@ -28,6 +32,13 @@ const closeShortcutsBtn = document.getElementById('close-shortcuts-btn') as HTML
 const switcherBackdropEl = document.getElementById('switcher-modal-backdrop') as HTMLDivElement;
 const switcherInputEl = document.getElementById('switcher-input') as HTMLInputElement;
 const switcherListEl = document.getElementById('switcher-list') as HTMLDivElement;
+const closeConfirmBackdropEl = document.getElementById('close-confirm-backdrop') as HTMLDivElement;
+const closeConfirmTitleEl = document.getElementById('close-confirm-title') as HTMLHeadingElement;
+const closeConfirmMessageEl = document.getElementById('close-confirm-message') as HTMLParagraphElement;
+const closeConfirmDiscardBtn = document.getElementById('close-confirm-discard') as HTMLButtonElement;
+const closeConfirmCancelBtn = document.getElementById('close-confirm-cancel') as HTMLButtonElement;
+const closeConfirmSaveBtn = document.getElementById('close-confirm-save') as HTMLButtonElement;
+const closeConfirmXBtn = document.getElementById('close-confirm-x-btn') as HTMLButtonElement;
 const fontDecBtn = document.getElementById('font-dec-btn') as HTMLButtonElement;
 const fontIncBtn = document.getElementById('font-inc-btn') as HTMLButtonElement;
 const fontSizeValEl = document.getElementById('font-size-val') as HTMLSpanElement;
@@ -189,6 +200,7 @@ const editor = new ScratchEditor(
     sheet.code = code;
     sheet.updatedAt = Date.now();
     statusSaveEl.textContent = 'Saving...';
+    syncTabDirtyIndicator(sheet.id);
     scheduleSave(sheet);
   },
   (line, col) => {
@@ -315,14 +327,44 @@ function renderLanguageSelect(): void {
   syncLanguageStatus();
 }
 
+function isSheetModified(sheet: ScratchSheet): boolean {
+  if (sheet.filePath) {
+    return sheet.code !== (sheet.savedCode ?? '');
+  }
+  const starter = getLanguageInfo(sheet.languageId)?.starterCode ?? '';
+  return sheet.code !== starter && sheet.code.trim() !== '';
+}
+
+function syncTabDirtyIndicator(sheetId: string): void {
+  const sheet = sheets.find((s) => s.id === sheetId);
+  if (!sheet) return;
+  const tabEl = tabsListEl.querySelector<HTMLElement>(`.tab[data-sheet-id="${CSS.escape(sheetId)}"]`);
+  if (!tabEl) return;
+  const modified = isSheetModified(sheet);
+  let dot = tabEl.querySelector<HTMLSpanElement>('.tab-dirty-dot');
+  if (modified && !dot) {
+    dot = document.createElement('span');
+    dot.className = 'tab-dirty-dot';
+    dot.title = 'Unsaved changes';
+    const closeBtn = tabEl.querySelector('.tab-close');
+    tabEl.insertBefore(dot, closeBtn);
+  } else if (!modified && dot) {
+    dot.remove();
+  }
+}
+
 function renderTabs(): void {
   tabsListEl.innerHTML = '';
 
   for (const sheet of sheets) {
     const tab = document.createElement('div');
     tab.className = `tab${sheet.id === activeSheetId ? ' active' : ''}`;
+    tab.dataset.sheetId = sheet.id;
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-selected', String(sheet.id === activeSheetId));
+    if (sheet.filePath) {
+      tab.title = sheet.filePath;
+    }
 
     if (editingTabId === sheet.id) {
       const input = document.createElement('input');
@@ -386,9 +428,19 @@ function renderTabs(): void {
       renderTabs();
     });
 
-    tab.append(titleSpan, extSpan, closeBtn);
+    tab.append(titleSpan, extSpan);
+    if (isSheetModified(sheet)) {
+      const dirtyDot = document.createElement('span');
+      dirtyDot.className = 'tab-dirty-dot';
+      dirtyDot.title = 'Unsaved changes';
+      tab.appendChild(dirtyDot);
+    }
+    tab.appendChild(closeBtn);
     tabsListEl.appendChild(tab);
   }
+
+  const activeTab = tabsListEl.querySelector<HTMLElement>('.tab.active');
+  activeTab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 async function switchSheet(sheetId: string): Promise<void> {
@@ -443,38 +495,217 @@ async function createNewSheet(): Promise<void> {
   await switchSheet(sheet.id);
 }
 
-async function closeSheet(sheetId: string): Promise<void> {
+type CloseConfirmChoice = 'save' | 'discard' | 'cancel';
+
+let resolveCloseConfirm: ((choice: CloseConfirmChoice) => void) | null = null;
+let isClosingSheet = false;
+
+function resolveCloseConfirmModal(choice: CloseConfirmChoice): void {
+  closeConfirmBackdropEl.classList.add('hidden');
+  const resolver = resolveCloseConfirm;
+  resolveCloseConfirm = null;
+  resolver?.(choice);
+}
+
+function askCloseConfirmation(sheet: ScratchSheet): Promise<CloseConfirmChoice> {
+  if (resolveCloseConfirm) {
+    resolveCloseConfirmModal('cancel');
+  }
+  closeAllModals(false);
+  const ext = getLanguageInfo(sheet.languageId)?.extension;
+  const displayName = ext ? `${sheet.title}.${ext}` : sheet.title;
+  closeConfirmTitleEl.textContent = 'Unsaved Changes';
+  closeConfirmMessageEl.textContent = `"${displayName}" has unsaved changes. Save it to a file before closing, or discard your changes.`;
+  closeConfirmBackdropEl.classList.remove('hidden');
+  closeConfirmSaveBtn.focus();
+
+  return new Promise((resolve) => {
+    resolveCloseConfirm = resolve;
+  });
+}
+
+async function openFileFromDisk(): Promise<void> {
+  try {
+    const opened = await invoke<OpenedFileResult | null>('open_source_file');
+    if (!opened) {
+      editor.focus();
+      return;
+    }
+
+    const alreadyOpen = sheets.find((s) => s.filePath === opened.path);
+    if (alreadyOpen) {
+      await switchSheet(alreadyOpen.id);
+      setStatus(`Switched to ${opened.title}`, 'ok');
+      return;
+    }
+
+    const fallbackLang =
+      getActiveSheet()?.languageId ?? languages.find((l) => l.available)?.id ?? 'c';
+    const languageId =
+      opened.languageId && getLanguageInfo(opened.languageId) ? opened.languageId : fallbackLang;
+
+    const newSheet: ScratchSheet = {
+      id: `sheet-${Date.now()}`,
+      title: opened.title,
+      languageId,
+      code: opened.code,
+      savedCode: opened.code,
+      filePath: opened.path,
+      stdin: '',
+      updatedAt: Date.now(),
+    };
+
+    const replaceInitial =
+      sheets.length === 1 &&
+      !sheets[0].filePath &&
+      sheets[0].title === 'Scratch 1' &&
+      !isSheetModified(sheets[0]) &&
+      !sheets[0].stdin.trim();
+
+    if (replaceInitial) {
+      const oldId = sheets[0].id;
+      if (saveTimer !== null) {
+        window.clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      editor.deleteCachedSheet(oldId);
+      outputBySheet.delete(oldId);
+      await invoke('delete_sheet', { id: oldId });
+      sheets = [newSheet];
+    } else {
+      sheets.push(newSheet);
+    }
+
+    await invoke('save_sheet', { sheet: newSheet });
+    await switchSheet(newSheet.id);
+    setStatus(
+      opened.languageId
+        ? `Opened ${opened.title}`
+        : `Opened ${opened.title} (${getLanguageInfo(languageId)?.name ?? languageId})`,
+      'ok',
+    );
+  } catch (err) {
+    setStatus(String(err), 'err');
+  }
+}
+
+async function saveSheetToDisk(sheet: ScratchSheet, forceDialog: boolean): Promise<boolean> {
+  try {
+    if (sheet.id === activeSheetId) {
+      sheet.code = editor.getCode();
+    }
+    const saved = await invoke<SavedFileResult | null>('save_source_file', {
+      code: sheet.code,
+      languageId: sheet.languageId,
+      defaultTitle: sheet.title,
+      existingPath: sheet.filePath ?? null,
+      forceDialog,
+    });
+    if (!saved) {
+      return false;
+    }
+
+    sheet.filePath = saved.path;
+    sheet.savedCode = sheet.code;
+    sheet.title = saved.title;
+    sheet.updatedAt = Date.now();
+
+    if (saved.languageId && getLanguageInfo(saved.languageId) && saved.languageId !== sheet.languageId) {
+      sheet.languageId = saved.languageId;
+      if (sheet.id === activeSheetId) {
+        await editor.setLanguage(saved.languageId);
+        renderLanguageSelect();
+      }
+    }
+
+    if (saveTimer !== null) {
+      window.clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    await invoke('save_sheet', { sheet });
+    statusSaveEl.textContent = 'Saved';
+    renderTabs();
+    setStatus(`Saved ${saved.title}`, 'ok', sheet.id);
+    return true;
+  } catch (err) {
+    setStatus(String(err), 'err', sheet.id);
+    return false;
+  }
+}
+
+async function finalizeCloseSheet(sheetId: string): Promise<void> {
   const index = sheets.findIndex((s) => s.id === sheetId);
   if (index === -1) return;
 
-  if (sheets.length === 1) {
-    // Reset the last sheet to a clean rough page instead of leaving an empty window.
-    const only = sheets[0];
-    const langInfo = getLanguageInfo(only.languageId);
-    only.title = 'Scratch 1';
-    only.code = langInfo?.starterCode ?? '';
-    only.stdin = '';
-    only.updatedAt = Date.now();
-    editor.replaceContent(only.code);
-    stdinInputEl.value = '';
-    updateStdinIndicator();
-    clearOutput('Press ⌘↵ to run with your local toolchain.', only.id);
-    setStatus('Ready', 'neutral', only.id);
-    renderTabs();
-    scheduleSave(only);
-    return;
+  if (saveTimer !== null) {
+    window.clearTimeout(saveTimer);
+    saveTimer = null;
   }
 
-  sheets.splice(index, 1);
+  const closing = sheets[index];
   editor.deleteCachedSheet(sheetId);
   outputBySheet.delete(sheetId);
   await invoke('delete_sheet', { id: sheetId });
 
+  if (sheets.length === 1) {
+    const langInfo = getLanguageInfo(closing.languageId);
+    const fresh: ScratchSheet = {
+      id: `sheet-${Date.now()}`,
+      title: 'Scratch 1',
+      languageId: closing.languageId,
+      code: langInfo?.starterCode ?? '',
+      stdin: '',
+      updatedAt: Date.now(),
+    };
+    sheets = [fresh];
+    await invoke('save_sheet', { sheet: fresh });
+    await switchSheet(fresh.id);
+    clearOutput('Press ⌘↵ to run with your local toolchain.', fresh.id);
+    setStatus('Ready', 'neutral', fresh.id);
+    return;
+  }
+
+  sheets.splice(index, 1);
   if (activeSheetId === sheetId) {
     const next = sheets[Math.min(index, sheets.length - 1)];
     await switchSheet(next.id);
   } else {
     renderTabs();
+  }
+}
+
+async function closeSheet(sheetId: string): Promise<void> {
+  if (isClosingSheet) return;
+  const sheet = sheets.find((s) => s.id === sheetId);
+  if (!sheet) return;
+
+  isClosingSheet = true;
+  try {
+    if (sheet.id === activeSheetId) {
+      sheet.code = editor.getCode();
+    }
+
+    if (isSheetModified(sheet)) {
+      if (sheet.id !== activeSheetId) {
+        await switchSheet(sheet.id);
+      }
+      const choice = await askCloseConfirmation(sheet);
+      if (choice === 'cancel') {
+        editor.focus();
+        return;
+      }
+      if (choice === 'save') {
+        const saved = await saveSheetToDisk(sheet, true);
+        if (!saved) {
+          editor.focus();
+          return;
+        }
+      }
+    }
+
+    await finalizeCloseSheet(sheetId);
+  } finally {
+    isClosingSheet = false;
   }
 }
 
@@ -662,6 +893,21 @@ function updateStdinIndicator(): void {
 
 // Event listeners
 newSheetBtn.addEventListener('click', () => void createNewSheet());
+openFileBtn.addEventListener('click', () => void openFileFromDisk());
+saveFileBtn.addEventListener('click', () => {
+  const active = getActiveSheet();
+  if (active) void saveSheetToDisk(active, true);
+});
+
+closeConfirmDiscardBtn.addEventListener('click', () => resolveCloseConfirmModal('discard'));
+closeConfirmCancelBtn.addEventListener('click', () => resolveCloseConfirmModal('cancel'));
+closeConfirmXBtn.addEventListener('click', () => resolveCloseConfirmModal('cancel'));
+closeConfirmSaveBtn.addEventListener('click', () => resolveCloseConfirmModal('save'));
+closeConfirmBackdropEl.addEventListener('click', (e) => {
+  if (e.target === closeConfirmBackdropEl) {
+    resolveCloseConfirmModal('cancel');
+  }
+});
 
 languageSelect.addEventListener('change', () => {
   const sheet = getActiveSheet();
@@ -737,6 +983,9 @@ function closeAllModals(refocusEditor = false): void {
   setModalOpen(settingsBackdropEl, settingsBtn, false);
   setModalOpen(shortcutsBackdropEl, shortcutsBtn, false);
   switcherBackdropEl.classList.add('hidden');
+  if (resolveCloseConfirm) {
+    resolveCloseConfirmModal('cancel');
+  }
   if (refocusEditor) {
     editor.focus();
   }
@@ -990,7 +1239,8 @@ window.addEventListener(
     const anyModalOpen =
       !settingsBackdropEl.classList.contains('hidden') ||
       !shortcutsBackdropEl.classList.contains('hidden') ||
-      !switcherBackdropEl.classList.contains('hidden');
+      !switcherBackdropEl.classList.contains('hidden') ||
+      !closeConfirmBackdropEl.classList.contains('hidden');
 
     if (e.key === 'Escape' && anyModalOpen) {
       e.preventDefault();
@@ -1014,6 +1264,10 @@ window.addEventListener(
       e.preventDefault();
       e.stopPropagation();
       void createNewSheet();
+    } else if (key === 'o') {
+      e.preventDefault();
+      e.stopPropagation();
+      void openFileFromDisk();
     } else if (key === 'p') {
       e.preventDefault();
       e.stopPropagation();
@@ -1034,13 +1288,20 @@ window.addEventListener(
     } else if (key === 's') {
       e.preventDefault();
       e.stopPropagation();
-      flushSaveNow();
-      setStatus('Saved', 'ok');
+      const active = getActiveSheet();
+      if (e.shiftKey) {
+        if (active) void saveSheetToDisk(active, true);
+      } else if (active?.filePath) {
+        void saveSheetToDisk(active, false);
+      } else {
+        void flushSaveNow();
+        setStatus('Saved', 'ok');
+      }
     } else if (e.key === ',') {
       e.preventDefault();
       e.stopPropagation();
       toggleModal(settingsBackdropEl, settingsBtn);
-    } else if (e.key === '/') {
+    } else if (e.shiftKey && (e.key === '?' || e.key === '/')) {
       e.preventDefault();
       e.stopPropagation();
       toggleModal(shortcutsBackdropEl, shortcutsBtn);

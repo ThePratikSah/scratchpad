@@ -15,6 +15,21 @@ export interface ScratchSheet {
   code: string;
   stdin: string;
   updatedAt: number;
+  filePath?: string | null;
+  savedCode?: string | null;
+}
+
+export interface OpenedFileResult {
+  path: string;
+  title: string;
+  languageId: string | null;
+  code: string;
+}
+
+export interface SavedFileResult {
+  path: string;
+  title: string;
+  languageId: string | null;
 }
 
 export interface WorkspaceData {

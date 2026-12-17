@@ -12,6 +12,10 @@ pub struct ScratchSheet {
     pub code: String,
     pub stdin: String,
     pub updated_at: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_code: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -93,6 +97,8 @@ impl ScratchStore {
                 code: default_lang.starter_code.to_string(),
                 stdin: String::new(),
                 updated_at: now_millis(),
+                file_path: None,
+                saved_code: None,
             };
             self.save_sheet(&initial)?;
             meta.sheet_order = vec![initial.id.clone()];
@@ -164,9 +170,19 @@ impl ScratchStore {
 
     pub fn resolve_reveal_target(&self, sheet_id: Option<&str>) -> Result<(PathBuf, bool), String> {
         if let Some(id) = sheet_id {
-            let file_path = self.sheet_path(id)?;
-            if file_path.exists() {
-                return Ok((file_path, true));
+            let json_path = self.sheet_path(id)?;
+            if let Ok(bytes) = std::fs::read(&json_path) {
+                if let Ok(sheet) = serde_json::from_slice::<ScratchSheet>(&bytes) {
+                    if let Some(ref fp) = sheet.file_path {
+                        let linked = PathBuf::from(fp);
+                        if linked.exists() {
+                            return Ok((linked, true));
+                        }
+                    }
+                }
+            }
+            if json_path.exists() {
+                return Ok((json_path, true));
             }
         }
         let sheets_dir = self.root_dir.join("sheets");
@@ -234,6 +250,8 @@ mod tests {
             code: "print(2 + 2)\n".to_string(),
             stdin: "input".to_string(),
             updated_at: 999,
+            file_path: None,
+            saved_code: None,
         };
         store.save_sheet(&second).unwrap();
         store.set_active_sheet("sheet-2").unwrap();
