@@ -173,7 +173,7 @@ pub const LANGUAGES: &[LanguageSpec] = &[
         plan: ExecutionPlan::CompileAndRunWith {
             compile_args: &["{src}"],
             runner_candidates: &["java"],
-            run_args: &["-cp", "{dir}", "Main"],
+            run_args: &["-cp", "{dir}", "{class}"],
         },
     },
     LanguageSpec {
@@ -307,14 +307,24 @@ pub fn to_language_info_list(resolved: &HashMap<String, ResolvedLanguage>) -> Ve
 }
 
 /// Resolve per-tool CLI argument tweaks (e.g., `deno run`).
-pub fn effective_run_args(tool_name: &str, base_args: &[&str], src: &str, dir: &str) -> Vec<String> {
+pub fn effective_run_args(
+    tool_name: &str,
+    base_args: &[&str],
+    src: &str,
+    dir: &str,
+    class_name: &str,
+) -> Vec<String> {
     let mut out = Vec::new();
     if tool_name == "deno" {
         out.push("run".to_string());
         out.push("--quiet".to_string());
     }
     for &arg in base_args {
-        out.push(arg.replace("{src}", src).replace("{dir}", dir));
+        out.push(
+            arg.replace("{src}", src)
+                .replace("{dir}", dir)
+                .replace("{class}", class_name),
+        );
     }
     out
 }

@@ -373,6 +373,76 @@ pub async fn execute_code(
     Ok(())
 }
 
+/// Extract the entry-point Java class name (`public class Foo` or fallback `class Foo`).
+fn detect_java_main_class(code: &str) -> String {
+    let bytes = code.as_bytes();
+    let mut tokens: Vec<String> = Vec::new();
+    let mut i = 0;
+
+    while i < bytes.len() {
+        let b = bytes[i];
+        // Line comment
+        if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+            i += 2;
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        // Block comment
+        if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i = (i + 2).min(bytes.len());
+            continue;
+        }
+        // String or char literal
+        if b == b'"' || b == b'\'' {
+            let quote = b;
+            i += 1;
+            while i < bytes.len() {
+                if bytes[i] == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if bytes[i] == quote {
+                    i += 1;
+                    break;
+                }
+                i += 1;
+            }
+            continue;
+        }
+        // Identifier / keyword token
+        if b.is_ascii_alphabetic() || b == b'_' || b == b'$' {
+            let start = i;
+            i += 1;
+            while i < bytes.len()
+                && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'$')
+            {
+                i += 1;
+            }
+            tokens.push(code[start..i].to_string());
+            continue;
+        }
+        i += 1;
+    }
+
+    for win in tokens.windows(3) {
+        if win[0] == "public" && win[1] == "class" {
+            return win[2].clone();
+        }
+    }
+    for win in tokens.windows(2) {
+        if win[0] == "class" {
+            return win[1].clone();
+        }
+    }
+    "Main".to_string()
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn execute_inner(
     run_id: u64,
@@ -388,7 +458,18 @@ async fn execute_inner(
     let temp_dir = TempRunDir::create(run_id)
         .map_err(|e| format!("Failed to create temporary run directory: {e}"))?;
 
-    let src_path = temp_dir.path.join(resolved.spec.source_filename);
+    let java_class = if resolved.spec.id == "java" {
+        detect_java_main_class(code)
+    } else {
+        "Main".to_string()
+    };
+    let source_filename = if resolved.spec.id == "java" {
+        format!("{java_class}.java")
+    } else {
+        resolved.spec.source_filename.to_string()
+    };
+
+    let src_path = temp_dir.path.join(&source_filename);
     std::fs::write(&src_path, code)
         .map_err(|e| format!("Failed to write temporary source file: {e}"))?;
 
@@ -511,7 +592,7 @@ async fn execute_inner(
                 phase: "running".to_string(),
             });
 
-            let r_args = effective_run_args(primary_name, run_args, &src_str, &dir_str);
+            let r_args = effective_run_args(primary_name, run_args, &src_str, &dir_str, &java_class);
             let run_start = Instant::now();
             let exit_code = spawn_and_stream(
                 runner_bin,
@@ -540,7 +621,7 @@ async fn execute_inner(
                 phase: "running".to_string(),
             });
 
-            let args = effective_run_args(primary_name, run_args, &src_str, &dir_str);
+            let args = effective_run_args(primary_name, run_args, &src_str, &dir_str, &java_class);
             let run_start = Instant::now();
             let exit_code = spawn_and_stream(
                 primary_bin,
@@ -717,5 +798,20 @@ mod tests {
         .expect("execute_inner failed");
 
         assert!(cancelled.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn detects_java_public_or_fallback_class_name() {
+        assert_eq!(
+            detect_java_main_class(
+                "// public class Ignored\n/* class AlsoIgnored */\npublic class Solution { public static void main(String[] a) {} }"
+            ),
+            "Solution"
+        );
+        assert_eq!(
+            detect_java_main_class("class Practice { public static void main(String[] a) {} }"),
+            "Practice"
+        );
+        assert_eq!(detect_java_main_class("String s = \"public class Fake\";"), "Main");
     }
 }
