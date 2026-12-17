@@ -47,9 +47,18 @@
           </button>
 
           <button
+            id="panel-toggle-btn"
+            class="icon-btn subtle"
+            title="Show/hide output panel (⌘J)"
+            aria-label="Toggle output panel"
+          >
+            ◧
+          </button>
+
+          <button
             id="layout-toggle-btn"
             class="icon-btn subtle"
-            title="Toggle split layout"
+            title="Switch split side/bottom"
             aria-label="Toggle split layout"
           >
             ◫
@@ -130,7 +139,6 @@
           <div class="output-header">
             <div class="output-title-group">
               <span class="output-title">Output</span>
-              <span id="run-status" class="status-pill">Ready</span>
             </div>
 
             <div class="output-actions">
@@ -147,6 +155,14 @@
                 title="Clear output (⌘K)"
               >
                 Clear
+              </button>
+              <button
+                id="hide-output-btn"
+                class="icon-btn subtle"
+                title="Hide output panel (⌘J)"
+                aria-label="Hide output panel"
+              >
+                ×
               </button>
             </div>
           </div>
@@ -167,6 +183,27 @@
           </div>
         </section>
       </main>
+
+      <footer class="statusbar">
+        <div class="status-left">
+          <span id="status-dot" class="status-dot"></span>
+          <span id="run-status" class="status-text">Ready</span>
+          <span id="status-tool" class="status-item muted"></span>
+        </div>
+
+        <div class="status-right">
+          <span id="status-cursor" class="status-item">Ln 1, Col 1</span>
+          <button
+            id="status-indent"
+            class="status-item status-btn"
+            title="Toggle tab size (2 / 4 spaces)"
+          >
+            Spaces: 4
+          </button>
+          <span id="status-lang" class="status-item"></span>
+          <span id="status-save" class="status-item muted">Saved</span>
+        </div>
+      </footer>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

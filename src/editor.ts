@@ -203,6 +203,7 @@ export class ScratchEditor {
   private states = new Map<string, EditorState>();
   private activeSheetId: string | null = null;
   private onChange: (doc: string) => void;
+  private onCursorChange?: (line: number, col: number) => void;
   private isDark: boolean;
   private options: EditorOptions;
 
@@ -211,10 +212,12 @@ export class ScratchEditor {
     isDark: boolean,
     options: EditorOptions,
     onChange: (doc: string) => void,
+    onCursorChange?: (line: number, col: number) => void,
   ) {
     this.isDark = isDark;
     this.options = options;
     this.onChange = onChange;
+    this.onCursorChange = onCursorChange;
 
     this.applyCssVars(options);
     this.view = new EditorView({
@@ -241,6 +244,13 @@ export class ScratchEditor {
     ];
   }
 
+  private emitCursor(state: EditorState): void {
+    if (!this.onCursorChange) return;
+    const head = state.selection.main.head;
+    const line = state.doc.lineAt(head);
+    this.onCursorChange(line.number, head - line.from + 1);
+  }
+
   private createState(doc: string, langExt: Extension): EditorState {
     return EditorState.create({
       doc,
@@ -255,6 +265,9 @@ export class ScratchEditor {
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             this.onChange(update.state.doc.toString());
+          }
+          if (update.selectionSet || update.docChanged) {
+            this.emitCursor(update.state);
           }
         }),
       ],
@@ -296,6 +309,7 @@ export class ScratchEditor {
       this.view.setState(state);
     }
 
+    this.emitCursor(this.view.state);
     this.view.focus();
   }
 
@@ -346,6 +360,7 @@ export class ScratchEditor {
   }
 
   focus(): void {
+    this.emitCursor(this.view.state);
     this.view.focus();
   }
 }

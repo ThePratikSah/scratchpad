@@ -284,6 +284,11 @@ body {
   flex-direction: column;
 }
 
+.workspace.output-hidden > .split-resizer,
+.workspace.output-hidden > .output-pane {
+  display: none;
+}
+
 .editor-pane {
   flex: 1 1 60%;
   min-width: 180px;
@@ -357,26 +362,6 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-secondary);
-}
-
-.status-pill {
-  font-size: 11px;
-  color: var(--text-muted);
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--bg-elevated);
-}
-
-.status-pill.ok {
-  color: var(--success);
-}
-
-.status-pill.err {
-  color: var(--stderr);
-}
-
-.status-pill.warn {
-  color: var(--warning);
 }
 
 .output-actions {
@@ -577,4 +562,98 @@ body {
   height: 15px;
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+.statusbar {
+  height: 24px;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 10px;
+  background: var(--bg-app);
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.status-left,
+.status-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.status-left {
+  flex: 1;
+}
+
+.status-right {
+  flex-shrink: 0;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.status-dot.ok {
+  background: var(--success);
+}
+
+.status-dot.err {
+  background: var(--stderr);
+}
+
+.status-dot.warn {
+  background: var(--warning);
+}
+
+.status-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-primary);
+}
+
+.status-text.ok {
+  color: var(--success);
+}
+
+.status-text.err {
+  color: var(--stderr);
+}
+
+.status-text.warn {
+  color: var(--warning);
+}
+
+.status-item {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-item.muted {
+  color: var(--text-muted);
+}
+
+.status-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.status-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
 }

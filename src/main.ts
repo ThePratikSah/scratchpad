@@ -16,6 +16,7 @@ const languageSelect = document.getElementById('language-select') as HTMLSelectE
 const refreshLangsBtn = document.getElementById('refresh-langs-btn') as HTMLButtonElement;
 const runBtn = document.getElementById('run-btn') as HTMLButtonElement;
 const runBtnLabel = document.getElementById('run-btn-label') as HTMLSpanElement;
+const panelToggleBtn = document.getElementById('panel-toggle-btn') as HTMLButtonElement;
 const layoutToggleBtn = document.getElementById('layout-toggle-btn') as HTMLButtonElement;
 const themeToggleBtn = document.getElementById('theme-toggle-btn') as HTMLButtonElement;
 const settingsBtn = document.getElementById('settings-btn') as HTMLButtonElement;
@@ -33,9 +34,16 @@ const workspaceEl = document.getElementById('workspace') as HTMLElement;
 const editorPaneEl = document.getElementById('editor-pane') as HTMLElement;
 const splitResizerEl = document.getElementById('split-resizer') as HTMLDivElement;
 const outputPaneEl = document.getElementById('output-pane') as HTMLElement;
+const statusDotEl = document.getElementById('status-dot') as HTMLSpanElement;
 const runStatusEl = document.getElementById('run-status') as HTMLSpanElement;
+const statusToolEl = document.getElementById('status-tool') as HTMLSpanElement;
+const statusCursorEl = document.getElementById('status-cursor') as HTMLSpanElement;
+const statusIndentEl = document.getElementById('status-indent') as HTMLButtonElement;
+const statusLangEl = document.getElementById('status-lang') as HTMLSpanElement;
+const statusSaveEl = document.getElementById('status-save') as HTMLSpanElement;
 const stdinToggleBtn = document.getElementById('stdin-toggle-btn') as HTMLButtonElement;
 const clearOutputBtn = document.getElementById('clear-output-btn') as HTMLButtonElement;
+const hideOutputBtn = document.getElementById('hide-output-btn') as HTMLButtonElement;
 const stdinDrawerEl = document.getElementById('stdin-drawer') as HTMLDivElement;
 const stdinInputEl = document.getElementById('stdin-input') as HTMLTextAreaElement;
 const outputLogEl = document.getElementById('output-log') as HTMLDivElement;
@@ -56,6 +64,9 @@ let isDark =
 
 const storedLayout = localStorage.getItem('scratchpad-layout');
 let splitLayout: 'right' | 'bottom' = storedLayout === 'bottom' ? 'bottom' : 'right';
+
+const storedPanelVisible = localStorage.getItem('scratchpad-output-visible');
+let outputVisible = storedPanelVisible !== 'false';
 
 const DEFAULT_EDITOR_OPTIONS: EditorOptions = {
   fontSize: 14,
@@ -117,6 +128,13 @@ function applyLayout(layout: 'right' | 'bottom'): void {
   localStorage.setItem('scratchpad-layout', layout);
 }
 
+function applyOutputVisible(visible: boolean): void {
+  outputVisible = visible;
+  workspaceEl.classList.toggle('output-hidden', !visible);
+  panelToggleBtn.classList.toggle('active', visible);
+  localStorage.setItem('scratchpad-output-visible', String(visible));
+}
+
 function syncOptionsUi(): void {
   fontSizeValEl.textContent = `${editorOptions.fontSize}px`;
   fontFamilySelect.value = editorOptions.fontFamily;
@@ -125,6 +143,7 @@ function syncOptionsUi(): void {
   wrapToggle.checked = editorOptions.wordWrap;
   lineNumToggle.checked = editorOptions.lineNumbers;
   activeLineToggle.checked = editorOptions.highlightActiveLine;
+  statusIndentEl.textContent = `Spaces: ${editorOptions.tabSize}`;
 }
 
 function updateEditorOptions(patch: Partial<EditorOptions>): void {
@@ -138,16 +157,26 @@ function updateEditorOptions(patch: Partial<EditorOptions>): void {
   syncOptionsUi();
 }
 
-const editor = new ScratchEditor(editorPaneEl, isDark, editorOptions, (code) => {
-  const sheet = getActiveSheet();
-  if (!sheet) return;
-  sheet.code = code;
-  sheet.updatedAt = Date.now();
-  scheduleSave(sheet);
-});
+const editor = new ScratchEditor(
+  editorPaneEl,
+  isDark,
+  editorOptions,
+  (code) => {
+    const sheet = getActiveSheet();
+    if (!sheet) return;
+    sheet.code = code;
+    sheet.updatedAt = Date.now();
+    statusSaveEl.textContent = 'Saving...';
+    scheduleSave(sheet);
+  },
+  (line, col) => {
+    statusCursorEl.textContent = `Ln ${line}, Col ${col}`;
+  },
+);
 
 applyTheme(isDark);
 applyLayout(splitLayout);
+applyOutputVisible(outputVisible);
 syncOptionsUi();
 
 function getActiveSheet(): ScratchSheet | undefined {
@@ -165,7 +194,9 @@ function scheduleSave(sheet: ScratchSheet): void {
   const snapshot = { ...sheet };
   saveTimer = window.setTimeout(() => {
     saveTimer = null;
-    void invoke('save_sheet', { sheet: snapshot });
+    void invoke('save_sheet', { sheet: snapshot }).then(() => {
+      statusSaveEl.textContent = 'Saved';
+    });
   }, 300);
 }
 
@@ -176,16 +207,32 @@ function flushSaveNow(): void {
   }
   const sheet = getActiveSheet();
   if (sheet) {
-    void invoke('save_sheet', { sheet });
+    void invoke('save_sheet', { sheet }).then(() => {
+      statusSaveEl.textContent = 'Saved';
+    });
   }
 }
 
 function setStatus(text: string, tone: 'neutral' | 'ok' | 'err' | 'warn' = 'neutral'): void {
   runStatusEl.textContent = text;
-  runStatusEl.className = 'status-pill';
+  runStatusEl.className = 'status-text';
+  statusDotEl.className = 'status-dot';
   if (tone !== 'neutral') {
     runStatusEl.classList.add(tone);
+    statusDotEl.classList.add(tone);
   }
+}
+
+function syncLanguageStatus(): void {
+  const active = getActiveSheet();
+  const info = active ? getLanguageInfo(active.languageId) : undefined;
+  if (!info) {
+    statusLangEl.textContent = '';
+    statusToolEl.textContent = '';
+    return;
+  }
+  statusLangEl.textContent = info.name;
+  statusToolEl.textContent = info.available && info.resolvedTool ? info.resolvedTool : 'not installed';
 }
 
 function renderLanguageSelect(): void {
@@ -204,6 +251,7 @@ function renderLanguageSelect(): void {
   if (active) {
     languageSelect.value = active.languageId;
   }
+  syncLanguageStatus();
 }
 
 function renderTabs(): void {
@@ -391,6 +439,10 @@ async function runActiveSheet(): Promise<void> {
   const sheet = getActiveSheet();
   if (!sheet) return;
 
+  if (!outputVisible) {
+    applyOutputVisible(true);
+  }
+
   flushSaveNow();
   outputLogEl.innerHTML = '';
   setRunningUi(true);
@@ -489,6 +541,7 @@ languageSelect.addEventListener('change', () => {
   }
 
   void editor.setLanguage(newLangId);
+  syncLanguageStatus();
   renderTabs();
   scheduleSave(sheet);
 });
@@ -507,7 +560,19 @@ runBtn.addEventListener('click', () => {
   }
 });
 
+panelToggleBtn.addEventListener('click', () => {
+  applyOutputVisible(!outputVisible);
+});
+
+hideOutputBtn.addEventListener('click', () => {
+  applyOutputVisible(false);
+  editor.focus();
+});
+
 layoutToggleBtn.addEventListener('click', () => {
+  if (!outputVisible) {
+    applyOutputVisible(true);
+  }
   applyLayout(splitLayout === 'right' ? 'bottom' : 'right');
 });
 
@@ -568,6 +633,10 @@ lineNumToggle.addEventListener('change', () => {
 
 activeLineToggle.addEventListener('change', () => {
   updateEditorOptions({ highlightActiveLine: activeLineToggle.checked });
+});
+
+statusIndentEl.addEventListener('click', () => {
+  updateEditorOptions({ tabSize: editorOptions.tabSize === 4 ? 2 : 4 });
 });
 
 stdinToggleBtn.addEventListener('click', () => {
@@ -651,6 +720,10 @@ window.addEventListener(
       e.preventDefault();
       e.stopPropagation();
       if (activeSheetId) void closeSheet(activeSheetId);
+    } else if (key === 'j') {
+      e.preventDefault();
+      e.stopPropagation();
+      applyOutputVisible(!outputVisible);
     } else if (key === 'k') {
       e.preventDefault();
       e.stopPropagation();
