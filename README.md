@@ -211,3 +211,9 @@ cargo test --manifest-path src-tauri/Cargo.toml
 # Typecheck and verify frontend production bundle
 pnpm build
 ```
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE).

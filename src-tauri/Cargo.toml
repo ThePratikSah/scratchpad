@@ -3,6 +3,7 @@ name = "scratchpad"
 version = "0.1.0"
 description = "Minimal rough-copy code scratchpad for macOS"
 authors = ["pratik"]
+license = "MIT"
 edition = "2021"
 
 [lib]
