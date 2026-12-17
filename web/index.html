@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scratchpad — Minimal Rough-Copy Code Editor for macOS</title>
+  <meta name="description"
+    content="A 1.82 MiB macOS rough copy for code. Write snippets in 13 languages and run them with the compilers and runtimes already installed on your Mac. Zero bundled runtimes, MIT open source." />
+  <meta name="keywords"
+    content="Scratchpad, macOS code scratchpad, lightweight code runner, Tauri v2, CodeMirror 6, C++ runner macOS, Rust scratchpad, competitive programming editor, local code playground" />
+  <meta name="author" content="Pratik Sah" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#F7F4ED" id="meta-theme-color" />
+  <link rel="canonical" href="https://scratchpad.pratik.dev/" />
+
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" href="./favicon.svg" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://scratchpad.pratik.dev/" />
+  <meta property="og:site_name" content="Scratchpad" />
+  <meta property="og:title" content="Scratchpad — Your rough copy, for code." />
+  <meta property="og:description"
+    content="A 1.82 MiB macOS rough notebook for code. Run C, C++, Rust, Go, Python, Kotlin, and more using the compilers already on your Mac." />
+  <meta property="og:image" content="https://scratchpad.pratik.dev/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt"
+    content="Scratchpad macOS app running a C++ snippet with warm paper editorial backdrop" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Scratchpad — Your rough copy, for code." />
+  <meta name="twitter:description"
+    content="A 1.82 MiB macOS rough notebook for code. Zero bundled runtimes. Built with Rust, Tauri v2, and CodeMirror 6." />
+  <meta name="twitter:image" content="https://scratchpad.pratik.dev/og-image.png" />
+
+  <!-- Structured Data -->
+  <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Scratchpad",
+        "operatingSystem": "macOS",
+        "applicationCategory": "DeveloperApplication",
+        "description": "A minimal, lightweight macOS rough-copy code editor that runs snippets using compilers and interpreters already installed on your Mac.",
+        "url": "https://scratchpad.pratik.dev/",
+        "downloadUrl": "https://github.com/ThePratikSah/scratchpad/releases/latest",
+        "softwareVersion": "0.1.0",
+        "license": "https://opensource.org/licenses/MIT",
+        "author": {
+          "@type": "Person",
+          "name": "Pratik Sah"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+
+<body>
+  <header class="nav-wrap">
+    <nav class="nav container" aria-label="Primary">
+      <a href="#top" class="brand">
+        <svg class="brand-icon" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true">
+          <rect x="2" y="2" width="60" height="60" rx="14" fill="#1A1D24" />
+          <path d="M19 23L31 32.5L19 42" fill="none" stroke="#60A5FA" stroke-width="5.2" stroke-linecap="round"
+            stroke-linejoin="round" />
+          <line x1="34" y1="42" x2="46" y2="42" stroke="#60A5FA" stroke-width="5.2" stroke-linecap="round" />
+        </svg>
+        <span class="brand-name">Scratchpad</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="#playground">Playground</a>
+        <a href="#toolchains">Languages</a>
+        <a href="#architecture">How it works</a>
+        <a href="#shortcuts">Shortcuts</a>
+        <a href="https://github.com/ThePratikSah/scratchpad" target="_blank" rel="noopener noreferrer">
+          GitHub
+        </a>
+      </div>
+
+      <div class="nav-actions">
+        <button id="page-theme-btn" class="icon-pill" type="button" title="Switch Warm Paper / Dark Ink theme"
+          aria-label="Toggle theme">
+          ◐
+        </button>
+        <a id="nav-download-btn" class="btn btn-sm btn-primary"
+          href="https://github.com/ThePratikSah/scratchpad/releases/latest" target="_blank" rel="noopener noreferrer">
+          Download
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero container">
+      <div class="hero-copy reveal">
+        <div class="eyebrow">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
+          <span id="release-badge">v0.1.0 • 1.82 MiB .dmg • MIT Open Source</span>
+        </div>
+
+        <h1>Your rough copy,<br />for code.</h1>
+
+        <p class="hero-lead">
+          Open a blank sheet, pick a language, press <kbd>⌘</kbd><kbd>↵</kbd>. Scratchpad runs
+          algorithms and quick experiments using the compilers and interpreters already on your
+          Mac, no project setup, no bundled runtimes, no heavy IDE drag.
+        </p>
+
+        <div class="download-box">
+          <div class="download-row">
+            <a id="hero-download-btn" class="btn btn-primary btn-lg"
+              href="https://github.com/ThePratikSah/scratchpad/releases/latest" target="_blank"
+              rel="noopener noreferrer">
+              <svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor" aria-hidden="true">
+                <path
+                  d="M14.95 10.6c-.02-2.06 1.68-3.05 1.76-3.1-.96-1.4-2.45-1.6-2.98-1.62-1.25-.13-2.47.75-3.11.75-.65 0-1.64-.73-2.7-.71-1.38.02-2.66.81-3.37 2.05-1.45 2.52-.37 6.24 1.03 8.28.69 1 1.5 2.12 2.58 2.08 1.04-.04 1.44-.67 2.7-.67 1.25 0 1.62.67 2.71.65 1.12-.02 1.82-1.01 2.5-2.02.8-1.16 1.12-2.29 1.14-2.35-.03-.01-2.24-.86-2.26-3.34zM12.92 4.6c.57-.7.96-1.66.85-2.63-.82.03-1.84.55-2.43 1.24-.52.6-.98 1.59-.86 2.53.92.07 1.86-.46 2.44-1.14z" />
+              </svg>
+              <span id="hero-download-label">Download for macOS</span>
+            </a>
+
+            <div class="arch-switch" role="group" aria-label="Mac architecture">
+              <button type="button" class="arch-btn active" data-arch="arm64">
+                Apple Silicon
+              </button>
+              <button type="button" class="arch-btn" data-arch="x64">Intel Mac</button>
+            </div>
+          </div>
+
+          <div class="download-meta">
+            <span id="download-file-hint" class="mono-muted">
+              Scratchpad_0.1.0_aarch64.dmg • macOS 13+
+            </span>
+            <span class="sep" aria-hidden="true">•</span>
+            <button type="button" class="copy-inline" data-copy="xattr -cr /Applications/Scratchpad.app"
+              title="Run once if macOS Gatekeeper warns on an unnotarized build">
+              <code>xattr -cr /Applications/Scratchpad.app</code>
+              <span class="copy-tag">Copy</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Scratchpad Window -->
+      <div id="playground" class="demo-shell reveal" aria-label="Interactive Scratchpad preview">
+        <div class="demo-hint-bar">
+          <span class="demo-hint-pill">Interactive Preview — switch tabs, tweak stdin, press Run</span>
+          <span id="demo-live-note" class="demo-hint-note">Click any tab or try Stop on loop_stop.py</span>
+        </div>
+
+        <div id="demo-window" class="demo-window" data-demo-theme="dark">
+          <div class="demo-topbar">
+            <div class="demo-lights" aria-hidden="true">
+              <span class="light red"></span>
+              <span class="light yellow"></span>
+              <span class="light green"></span>
+            </div>
+
+            <div id="demo-tabs" class="demo-tabs" role="tablist" aria-label="Demo sheets"></div>
+
+            <div class="demo-controls">
+              <select id="demo-lang-select" class="demo-select" aria-label="Demo language"></select>
+              <button id="demo-run-btn" type="button" class="demo-run-btn">
+                <span id="demo-run-icon">▶</span>
+                <span id="demo-run-label">Run</span>
+                <kbd>⌘↵</kbd>
+              </button>
+              <button id="demo-panel-btn" type="button" class="demo-icon-btn active" title="Show/hide output panel"
+                aria-label="Toggle output panel">
+                ◧
+              </button>
+              <button id="demo-split-btn" type="button" class="demo-icon-btn" title="Switch split side/bottom"
+                aria-label="Switch split layout">
+                ◫
+              </button>
+              <button id="demo-theme-btn" type="button" class="demo-icon-btn" title="Toggle editor theme"
+                aria-label="Toggle editor theme">
+                ◐
+              </button>
+            </div>
+          </div>
+
+          <div id="demo-workspace" class="demo-workspace split-right">
+            <div class="demo-editor-wrap">
+              <div id="demo-gutter" class="demo-gutter" aria-hidden="true">1</div>
+              <pre id="demo-highlight" class="demo-highlight" aria-label="Scratchpad code preview"></pre>
+            </div>
+
+            <div class="demo-divider" aria-hidden="true"></div>
+
+            <div id="demo-output-pane" class="demo-output-pane">
+              <div class="demo-output-hdr">
+                <span>OUTPUT</span>
+                <div class="demo-output-acts">
+                  <button id="demo-stdin-btn" type="button" class="demo-text-btn">Input</button>
+                  <button id="demo-clear-btn" type="button" class="demo-text-btn">Clear</button>
+                </div>
+              </div>
+
+              <div id="demo-stdin-box" class="demo-stdin-box hidden">
+                <label for="demo-stdin" class="demo-stdin-lbl">stdin</label>
+                <textarea id="demo-stdin" class="demo-stdin" rows="2" spellcheck="false"
+                  placeholder="Program input piped to stdin..."></textarea>
+              </div>
+
+              <pre id="demo-log" class="demo-log"></pre>
+            </div>
+          </div>
+
+          <div class="demo-statusbar">
+            <div class="demo-sb-left">
+              <span id="demo-dot" class="demo-dot ok"></span>
+              <span id="demo-status">Exited 0 • compiled 82ms • 4ms</span>
+              <span id="demo-tool" class="demo-muted">clang++</span>
+            </div>
+            <div class="demo-sb-right">
+              <span id="demo-cursor">Ln 1, Col 1</span>
+              <span>Spaces: 4</span>
+              <span id="demo-lang-label">C++</span>
+              <span class="demo-muted">Saved</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Size & Footprint -->
+    <section class="section container reveal">
+      <div class="section-head">
+        <span class="section-kicker">Weightless by design</span>
+        <h2>Smaller than a single screenshot.</h2>
+        <p>
+          No Chromium wrapper. No bundled compilers. Scratchpad pairs Rust + Tauri v2 with
+          macOS's native WebKit and a tree-shaken CodeMirror 6 core.
+        </p>
+      </div>
+
+      <div class="footprint-card">
+        <div class="meter-row">
+          <div class="meter-label">
+            <strong>Scratchpad</strong>
+            <span>Tauri v2 + CodeMirror 6 (.dmg)</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill accent" data-width="2.5%"></div>
+          </div>
+          <div class="meter-val accent-text">1.82 MiB</div>
+        </div>
+
+        <div class="meter-row">
+          <div class="meter-label">
+            <strong>Scratchpad.app</strong>
+            <span>Uncompressed macOS bundle</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill cobalt-soft" data-width="4.5%"></div>
+          </div>
+          <div class="meter-val">3.48 MiB</div>
+        </div>
+
+        <div class="meter-row">
+          <div class="meter-label">
+            <strong>Electron Playgrounds</strong>
+            <span>Bundled Chromium + Node runtime</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill muted" data-width="58%"></div>
+          </div>
+          <div class="meter-val muted-text">~150 MiB</div>
+        </div>
+
+        <div class="meter-row">
+          <div class="meter-label">
+            <strong>Full Desktop IDEs</strong>
+            <span>Indexed workspaces + LSP daemons</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill muted" data-width="96%"></div>
+          </div>
+          <div class="meter-val muted-text">500+ MiB</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive 13-Language Toolchain Matrix -->
+    <section id="toolchains" class="section container reveal">
+      <div class="section-head">
+        <span class="section-kicker">13 languages • Local toolchains</span>
+        <h2>Bring the compilers you already use.</h2>
+        <p>
+          Click any language below to inspect how Scratchpad discovers it on your
+          <code>PATH</code> and executes single-file rough work.
+        </p>
+      </div>
+
+      <div class="toolchain-layout">
+        <div id="lang-grid" class="lang-grid" role="tablist" aria-label="Supported languages"></div>
+
+        <div class="inspector-card" aria-live="polite">
+          <div class="inspector-top">
+            <div>
+              <span id="insp-ext" class="insp-ext">.cpp</span>
+              <h3 id="insp-name">C++</h3>
+            </div>
+            <span id="insp-mode" class="insp-badge">Compiled</span>
+          </div>
+
+          <div class="insp-field">
+            <span class="insp-label">Binary lookup order</span>
+            <code id="insp-bins" class="insp-code">clang++ → g++</code>
+          </div>
+
+          <div class="insp-field">
+            <span class="insp-label">Execution command</span>
+            <code id="insp-cmd" class="insp-code">clang++ -std=c++20 -O2 main.cpp -o scratch_bin && ./scratch_bin</code>
+          </div>
+
+          <div class="insp-field">
+            <span class="insp-label">Notes</span>
+            <p id="insp-note" class="insp-note">
+              Reports separate compile and run timings with full compiler diagnostics on stderr.
+            </p>
+          </div>
+
+          <div class="insp-install">
+            <code id="insp-brew">xcode-select --install</code>
+            <button id="insp-copy-btn" type="button" class="copy-pill">Copy install</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture SVG Flow -->
+    <section id="architecture" class="section container reveal">
+      <div class="section-head">
+        <span class="section-kicker">Under the hood</span>
+        <h2>Clean from keystroke to process exit.</h2>
+        <p>
+          Built so Finder launches behave identically to Terminal—and runaway loops never leave
+          ghost processes behind.
+        </p>
+      </div>
+
+      <div class="pipeline-wrap">
+        <svg class="pipeline-svg" viewBox="0 0 960 190" role="img"
+          aria-label="Scratchpad execution pipeline: Login PATH Scan, Isolated Temp Dir, IPC Channel Stream, and killpg Cleanup">
+          <!-- Connector lines -->
+          <line class="pipe-line" x1="210" y1="76" x2="255" y2="76" />
+          <line class="pipe-line" x1="455" y1="76" x2="500" y2="76" />
+          <line class="pipe-line" x1="700" y1="76" x2="745" y2="76" />
+
+          <!-- Animated pulse dots -->
+          <circle class="pipe-pulse p1" cx="232" cy="76" r="3.5" />
+          <circle class="pipe-pulse p2" cx="477" cy="76" r="3.5" />
+          <circle class="pipe-pulse p3" cx="722" cy="76" r="3.5" />
+
+          <!-- Step 1 -->
+          <g class="pipe-node">
+            <rect x="14" y="20" width="196" height="112" rx="12" />
+            <text x="32" y="48" class="pipe-step">01 • STARTUP</text>
+            <text x="32" y="74" class="pipe-title">Login PATH Scan</text>
+            <text x="32" y="98" class="pipe-desc">fix-path-env reads zsh</text>
+            <text x="32" y="116" class="pipe-desc">for brew, nvm, cargo, go</text>
+          </g>
+
+          <!-- Step 2 -->
+          <g class="pipe-node">
+            <rect x="256" y="20" width="198" height="112" rx="12" />
+            <text x="274" y="48" class="pipe-step">02 • ISOLATION</text>
+            <text x="274" y="74" class="pipe-title">Temp Run Sandbox</text>
+            <text x="274" y="98" class="pipe-desc">Writes to $TMPDIR, detects</text>
+            <text x="274" y="116" class="pipe-desc">Java public class name</text>
+          </g>
+
+          <!-- Step 3 -->
+          <g class="pipe-node">
+            <rect x="500" y="20" width="198" height="112" rx="12" />
+            <text x="518" y="48" class="pipe-step">03 • STREAMING</text>
+            <text x="518" y="74" class="pipe-title">Tauri IPC Channel</text>
+            <text x="518" y="98" class="pipe-desc">Pipes stdin &amp; streams live</text>
+            <text x="518" y="116" class="pipe-desc">stdout / stderr chunks</text>
+          </g>
+
+          <!-- Step 4 -->
+          <g class="pipe-node">
+            <rect x="746" y="20" width="198" height="112" rx="12" />
+            <text x="764" y="48" class="pipe-step">04 • CLEANUP</text>
+            <text x="764" y="74" class="pipe-title">killpg &amp; Sweep</text>
+            <text x="764" y="98" class="pipe-desc">Cmd+. kills process group</text>
+            <text x="764" y="116" class="pipe-desc">and deletes temp folder</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="pillars-grid">
+        <article class="pillar-card">
+          <h3>Auto-saved, zero prompts</h3>
+          <p>
+            Sheets save atomically to Application Support as you type. Want to grab the raw file?
+            Click <strong>Finder ↗</strong> in the status bar to reveal it immediately.
+          </p>
+        </article>
+        <article class="pillar-card">
+          <h3>Smart, calm editor</h3>
+          <p>
+            Auto-closing brackets, keyword + document-word autocomplete, Find &amp; Replace
+            (<code>⌘F</code>), and customizable font, tab size, and line wrapping—no LSP lag.
+          </p>
+        </article>
+        <article class="pillar-card">
+          <h3>Per-sheet isolation</h3>
+          <p>
+            Switch freely between C++, Python, and Rust tabs. Every sheet preserves its own undo
+            history, cursor position, <code>stdin</code>, and output buffer.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Interactive Keyboard Shortcuts -->
+    <section id="shortcuts" class="section container reveal">
+      <div class="section-head">
+        <span class="section-kicker">Keyboard-first</span>
+        <h2>Stay off the trackpad.</h2>
+        <p>
+          Every core action is one chord away. Press a shortcut (or click any card) to test the
+          feel.
+        </p>
+      </div>
+
+      <div id="shortcut-cards" class="shortcut-grid">
+        <button type="button" class="kbd-card" data-shortcut="run">
+          <span class="kbd-name">Run active sheet</span>
+          <span class="kbd-combo"><kbd>⌘</kbd><kbd>↵</kbd></span>
+        </button>
+        <button type="button" class="kbd-card" data-shortcut="stop">
+          <span class="kbd-name">Stop process group</span>
+          <span class="kbd-combo"><kbd>⌘</kbd><kbd>.</kbd></span>
+        </button>
+        <button type="button" class="kbd-card" data-shortcut="new">
+          <span class="kbd-name">New rough sheet</span>
+          <span class="kbd-combo"><kbd>⌘</kbd><kbd>N</kbd></span>
+        </button>
+        <button type="button" class="kbd-card" data-shortcut="switcher">
+          <span class="kbd-name">Quick sheet switcher</span>
+          <span class="kbd-combo"><kbd>⌘</kbd><kbd>P</kbd></span>
+        </button>
+        <button type="button" class="kbd-card" data-shortcut="find">
+          <span class="kbd-name">Find &amp; replace</span>
+          <span class="kbd-combo"><kbd>⌘</kbd><kbd>F</kbd></span>
+        </button>
+        <button type="button" class="kbd-card" data-shortcut="panel">
+          <span class="kbd-name">Show / hide output</span>
+          <span class="kbd-combo"><kbd>⌘</kbd><kbd>J</kbd></span>
+        </button>
+        <button type="button" class="kbd-card" data-shortcut="clear">
+          <span class="kbd-name">Clear output</span>
+          <span class="kbd-combo"><kbd>⌘</kbd><kbd>K</kbd></span>
+        </button>
+        <button type="button" class="kbd-card" data-shortcut="settings">
+          <span class="kbd-name">Editor settings</span>
+          <span class="kbd-combo"><kbd>⌘</kbd><kbd>,</kbd></span>
+        </button>
+        <button type="button" class="kbd-card" data-shortcut="shortcuts">
+          <span class="kbd-name">Shortcut cheat sheet</span>
+          <span class="kbd-combo"><kbd>⌘</kbd><kbd>/</kbd></span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <div class="footer-left">
+      <span class="brand-name">Scratchpad</span>
+      <span class="muted-text">
+        Made by
+        <a class="credit-link" href="https://pratik.dev" target="_blank" rel="noopener noreferrer">
+          Pratik Sah
+        </a>
+        • Rust, Tauri v2 &amp; CodeMirror 6
+      </span>
+    </div>
+    <div class="footer-links">
+      <a href="https://github.com/ThePratikSah/scratchpad/releases/latest" target="_blank" rel="noopener noreferrer">
+        Releases
+      </a>
+      <a href="https://github.com/ThePratikSah/scratchpad" target="_blank" rel="noopener noreferrer">
+        Source
+      </a>
+      <a href="https://github.com/ThePratikSah/scratchpad/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">
+        MIT License
+      </a>
+    </div>
+  </footer>
+
+  <script src="./app.js" defer></script>
+</body>
+
+</html>
