@@ -87,7 +87,10 @@ fn set_active_sheet(id: String, store: State<'_, ScratchStore>) -> Result<(), St
 }
 
 #[tauri::command]
-fn open_saved_location(sheet_id: Option<String>, store: State<'_, ScratchStore>) -> Result<(), String> {
+fn open_saved_location(
+    sheet_id: Option<String>,
+    store: State<'_, ScratchStore>,
+) -> Result<(), String> {
     let (target, reveal_file) = store.resolve_reveal_target(sheet_id.as_deref())?;
     let mut cmd = std::process::Command::new("open");
     if reveal_file {

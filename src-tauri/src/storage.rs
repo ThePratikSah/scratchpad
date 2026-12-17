@@ -145,8 +145,7 @@ impl ScratchStore {
     pub fn delete_sheet(&self, id: &str) -> Result<(), String> {
         let path = self.sheet_path(id)?;
         if path.exists() {
-            std::fs::remove_file(&path)
-                .map_err(|e| format!("Failed to delete sheet {id}: {e}"))?;
+            std::fs::remove_file(&path).map_err(|e| format!("Failed to delete sheet {id}: {e}"))?;
         }
         let mut meta = self.load_meta();
         meta.sheet_order.retain(|item| item != id);
@@ -185,8 +184,8 @@ fn now_millis() -> u64 {
 }
 
 fn atomic_write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
-    let bytes = serde_json::to_vec_pretty(value)
-        .map_err(|e| format!("JSON serialization error: {e}"))?;
+    let bytes =
+        serde_json::to_vec_pretty(value).map_err(|e| format!("JSON serialization error: {e}"))?;
     let parent = path
         .parent()
         .ok_or_else(|| "Target path has no parent directory".to_string())?;

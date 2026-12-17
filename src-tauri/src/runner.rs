@@ -211,9 +211,15 @@ async fn stream_pipe<R: AsyncRead + Unpin>(
                     let chunk = String::from_utf8_lossy(&pending[..emit_len]).into_owned();
                     pending.drain(..emit_len);
                     let event = if is_stderr {
-                        RunEvent::Stderr { run_id, text: chunk }
+                        RunEvent::Stderr {
+                            run_id,
+                            text: chunk,
+                        }
                     } else {
-                        RunEvent::Stdout { run_id, text: chunk }
+                        RunEvent::Stdout {
+                            run_id,
+                            text: chunk,
+                        }
                     };
                     let _ = on_event.send(event);
                 }
@@ -225,12 +231,25 @@ async fn stream_pipe<R: AsyncRead + Unpin>(
     if !pending.is_empty() {
         let chunk = String::from_utf8_lossy(&pending).into_owned();
         let event = if is_stderr {
-            RunEvent::Stderr { run_id, text: chunk }
+            RunEvent::Stderr {
+                run_id,
+                text: chunk,
+            }
         } else {
-            RunEvent::Stdout { run_id, text: chunk }
+            RunEvent::Stdout {
+                run_id,
+                text: chunk,
+            }
         };
         let _ = on_event.send(event);
     }
+}
+
+struct RunContext<'a> {
+    run_id: u64,
+    pgid_slot: &'a Arc<AtomicI32>,
+    cancelled: &'a Arc<AtomicBool>,
+    on_event: &'a Channel<RunEvent>,
 }
 
 async fn spawn_and_stream(
@@ -238,10 +257,7 @@ async fn spawn_and_stream(
     args: &[String],
     cwd: &Path,
     stdin_text: Option<&str>,
-    run_id: u64,
-    pgid_slot: &Arc<AtomicI32>,
-    cancelled: &Arc<AtomicBool>,
-    on_event: &Channel<RunEvent>,
+    ctx: &RunContext<'_>,
 ) -> Result<Option<i32>, String> {
     let mut cmd = Command::new(bin);
     cmd.args(args)
@@ -260,8 +276,8 @@ async fn spawn_and_stream(
         .map_err(|e| format!("Failed to launch {}: {e}", bin.display()))?;
 
     if let Some(pid) = child.id() {
-        pgid_slot.store(pid as i32, Ordering::SeqCst);
-        if cancelled.load(Ordering::SeqCst) {
+        ctx.pgid_slot.store(pid as i32, Ordering::SeqCst);
+        if ctx.cancelled.load(Ordering::SeqCst) {
             kill_process_group(pid as i32).await;
         }
     }
@@ -281,21 +297,21 @@ async fn spawn_and_stream(
     let stdout_task = child.stdout.take().map(|stdout| {
         tokio::spawn(stream_pipe(
             stdout,
-            run_id,
+            ctx.run_id,
             false,
             total_bytes.clone(),
             truncated.clone(),
-            on_event.clone(),
+            ctx.on_event.clone(),
         ))
     });
     let stderr_task = child.stderr.take().map(|stderr| {
         tokio::spawn(stream_pipe(
             stderr,
-            run_id,
+            ctx.run_id,
             true,
             total_bytes,
             truncated,
-            on_event.clone(),
+            ctx.on_event.clone(),
         ))
     });
 
@@ -304,7 +320,7 @@ async fn spawn_and_stream(
         .await
         .map_err(|e| format!("Process wait failed: {e}"))?;
 
-    pgid_slot.store(0, Ordering::SeqCst);
+    ctx.pgid_slot.store(0, Ordering::SeqCst);
 
     if let Some(task) = stdout_task {
         let _ = task.await;
@@ -347,16 +363,20 @@ pub async fn execute_code(
         tool: primary_name.clone(),
     });
 
-    let result = execute_inner(
+    let ctx = RunContext {
         run_id,
+        pgid_slot: &pgid_slot,
+        cancelled: &cancelled,
+        on_event: &on_event,
+    };
+
+    let result = execute_inner(
         resolved,
         &primary_bin,
         &primary_name,
         code,
         stdin_text,
-        &pgid_slot,
-        &cancelled,
-        &on_event,
+        &ctx,
     )
     .await;
 
@@ -443,18 +463,15 @@ fn detect_java_main_class(code: &str) -> String {
     "Main".to_string()
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn execute_inner(
-    run_id: u64,
     resolved: &ResolvedLanguage,
     primary_bin: &Path,
     primary_name: &str,
     code: &str,
     stdin_text: &str,
-    pgid_slot: &Arc<AtomicI32>,
-    cancelled: &Arc<AtomicBool>,
-    on_event: &Channel<RunEvent>,
+    ctx: &RunContext<'_>,
 ) -> Result<(), String> {
+    let run_id = ctx.run_id;
     let temp_dir = TempRunDir::create(run_id)
         .map_err(|e| format!("Failed to create temporary run directory: {e}"))?;
 
@@ -480,7 +497,7 @@ async fn execute_inner(
 
     match resolved.spec.plan {
         ExecutionPlan::Compiled { compile_args } => {
-            let _ = on_event.send(RunEvent::Phase {
+            let _ = ctx.on_event.send(RunEvent::Phase {
                 run_id,
                 phase: "compiling".to_string(),
             });
@@ -491,55 +508,37 @@ async fn execute_inner(
                 .collect();
 
             let compile_start = Instant::now();
-            let compile_code = spawn_and_stream(
-                primary_bin,
-                &args,
-                &temp_dir.path,
-                None,
-                run_id,
-                pgid_slot,
-                cancelled,
-                on_event,
-            )
-            .await?;
+            let compile_code =
+                spawn_and_stream(primary_bin, &args, &temp_dir.path, None, ctx).await?;
             let compile_ms = compile_start.elapsed().as_millis() as u64;
 
-            if cancelled.load(Ordering::SeqCst) || compile_code != Some(0) {
-                let _ = on_event.send(RunEvent::Finished {
+            if ctx.cancelled.load(Ordering::SeqCst) || compile_code != Some(0) {
+                let _ = ctx.on_event.send(RunEvent::Finished {
                     run_id,
                     exit_code: compile_code,
                     compile_ms: Some(compile_ms),
                     run_ms: 0,
-                    cancelled: cancelled.load(Ordering::SeqCst),
+                    cancelled: ctx.cancelled.load(Ordering::SeqCst),
                 });
                 return Ok(());
             }
 
-            let _ = on_event.send(RunEvent::Phase {
+            let _ = ctx.on_event.send(RunEvent::Phase {
                 run_id,
                 phase: "running".to_string(),
             });
 
             let run_start = Instant::now();
-            let exit_code = spawn_and_stream(
-                &bin_path,
-                &[],
-                &temp_dir.path,
-                Some(stdin_text),
-                run_id,
-                pgid_slot,
-                cancelled,
-                on_event,
-            )
-            .await?;
+            let exit_code =
+                spawn_and_stream(&bin_path, &[], &temp_dir.path, Some(stdin_text), ctx).await?;
             let run_ms = run_start.elapsed().as_millis() as u64;
 
-            let _ = on_event.send(RunEvent::Finished {
+            let _ = ctx.on_event.send(RunEvent::Finished {
                 run_id,
                 exit_code,
                 compile_ms: Some(compile_ms),
                 run_ms,
-                cancelled: cancelled.load(Ordering::SeqCst),
+                cancelled: ctx.cancelled.load(Ordering::SeqCst),
             });
         }
         ExecutionPlan::CompileAndRunWith {
@@ -552,7 +551,7 @@ async fn execute_inner(
                 .as_ref()
                 .ok_or_else(|| "Runtime binary missing".to_string())?;
 
-            let _ = on_event.send(RunEvent::Phase {
+            let _ = ctx.on_event.send(RunEvent::Phase {
                 run_id,
                 phase: "compiling".to_string(),
             });
@@ -563,85 +562,60 @@ async fn execute_inner(
                 .collect();
 
             let compile_start = Instant::now();
-            let compile_code = spawn_and_stream(
-                primary_bin,
-                &c_args,
-                &temp_dir.path,
-                None,
-                run_id,
-                pgid_slot,
-                cancelled,
-                on_event,
-            )
-            .await?;
+            let compile_code =
+                spawn_and_stream(primary_bin, &c_args, &temp_dir.path, None, ctx).await?;
             let compile_ms = compile_start.elapsed().as_millis() as u64;
 
-            if cancelled.load(Ordering::SeqCst) || compile_code != Some(0) {
-                let _ = on_event.send(RunEvent::Finished {
+            if ctx.cancelled.load(Ordering::SeqCst) || compile_code != Some(0) {
+                let _ = ctx.on_event.send(RunEvent::Finished {
                     run_id,
                     exit_code: compile_code,
                     compile_ms: Some(compile_ms),
                     run_ms: 0,
-                    cancelled: cancelled.load(Ordering::SeqCst),
+                    cancelled: ctx.cancelled.load(Ordering::SeqCst),
                 });
                 return Ok(());
             }
 
-            let _ = on_event.send(RunEvent::Phase {
+            let _ = ctx.on_event.send(RunEvent::Phase {
                 run_id,
                 phase: "running".to_string(),
             });
 
-            let r_args = effective_run_args(primary_name, run_args, &src_str, &dir_str, &java_class);
+            let r_args =
+                effective_run_args(primary_name, run_args, &src_str, &dir_str, &java_class);
             let run_start = Instant::now();
-            let exit_code = spawn_and_stream(
-                runner_bin,
-                &r_args,
-                &temp_dir.path,
-                Some(stdin_text),
-                run_id,
-                pgid_slot,
-                cancelled,
-                on_event,
-            )
-            .await?;
+            let exit_code =
+                spawn_and_stream(runner_bin, &r_args, &temp_dir.path, Some(stdin_text), ctx)
+                    .await?;
             let run_ms = run_start.elapsed().as_millis() as u64;
 
-            let _ = on_event.send(RunEvent::Finished {
+            let _ = ctx.on_event.send(RunEvent::Finished {
                 run_id,
                 exit_code,
                 compile_ms: Some(compile_ms),
                 run_ms,
-                cancelled: cancelled.load(Ordering::SeqCst),
+                cancelled: ctx.cancelled.load(Ordering::SeqCst),
             });
         }
         ExecutionPlan::Interpreted { run_args } => {
-            let _ = on_event.send(RunEvent::Phase {
+            let _ = ctx.on_event.send(RunEvent::Phase {
                 run_id,
                 phase: "running".to_string(),
             });
 
             let args = effective_run_args(primary_name, run_args, &src_str, &dir_str, &java_class);
             let run_start = Instant::now();
-            let exit_code = spawn_and_stream(
-                primary_bin,
-                &args,
-                &temp_dir.path,
-                Some(stdin_text),
-                run_id,
-                pgid_slot,
-                cancelled,
-                on_event,
-            )
-            .await?;
+            let exit_code =
+                spawn_and_stream(primary_bin, &args, &temp_dir.path, Some(stdin_text), ctx).await?;
             let run_ms = run_start.elapsed().as_millis() as u64;
 
-            let _ = on_event.send(RunEvent::Finished {
+            let _ = ctx.on_event.send(RunEvent::Finished {
                 run_id,
                 exit_code,
                 compile_ms: None,
                 run_ms,
-                cancelled: cancelled.load(Ordering::SeqCst),
+                cancelled: ctx.cancelled.load(Ordering::SeqCst),
             });
         }
     }
@@ -676,19 +650,15 @@ mod tests {
             Ok(())
         });
 
-        execute_inner(
+        let ctx = RunContext {
             run_id,
-            resolved,
-            bin,
-            name,
-            code,
-            stdin_text,
-            &pgid_slot,
-            &cancelled,
-            &channel,
-        )
-        .await
-        .expect("execute_inner failed");
+            pgid_slot: &pgid_slot,
+            cancelled: &cancelled,
+            on_event: &channel,
+        };
+        execute_inner(resolved, bin, name, code, stdin_text, &ctx)
+            .await
+            .expect("execute_inner failed");
 
         drop(channel);
 
@@ -716,7 +686,11 @@ mod tests {
     #[tokio::test]
     async fn executes_python_with_stdin_if_available() {
         let langs = detect_all();
-        if langs.get("python").and_then(|l| l.primary_bin.as_ref()).is_none() {
+        if langs
+            .get("python")
+            .and_then(|l| l.primary_bin.as_ref())
+            .is_none()
+        {
             return;
         }
         let (out, err, code, cancelled) = run_for_test(
@@ -733,7 +707,11 @@ mod tests {
     #[tokio::test]
     async fn compiles_and_runs_c_and_reports_compile_error() {
         let langs = detect_all();
-        if langs.get("c").and_then(|l| l.primary_bin.as_ref()).is_none() {
+        if langs
+            .get("c")
+            .and_then(|l| l.primary_bin.as_ref())
+            .is_none()
+        {
             return;
         }
         let (out, err, code, _) = run_for_test(
@@ -754,7 +732,11 @@ mod tests {
     #[tokio::test]
     async fn compiles_and_runs_rust_if_available() {
         let langs = detect_all();
-        if langs.get("rust").and_then(|l| l.primary_bin.as_ref()).is_none() {
+        if langs
+            .get("rust")
+            .and_then(|l| l.primary_bin.as_ref())
+            .is_none()
+        {
             return;
         }
         let (out, err, code, _) =
@@ -766,7 +748,11 @@ mod tests {
     #[tokio::test]
     async fn cancels_infinite_loop_cleanly() {
         let langs = detect_all();
-        if langs.get("python").and_then(|l| l.primary_bin.as_ref()).is_none() {
+        if langs
+            .get("python")
+            .and_then(|l| l.primary_bin.as_ref())
+            .is_none()
+        {
             return;
         }
         let resolved = langs.get("python").unwrap().clone();
@@ -783,16 +769,19 @@ mod tests {
             assert!(state_for_cancel.cancel_active().await);
         });
 
-        execute_inner(
+        let ctx = RunContext {
             run_id,
+            pgid_slot: &pgid_slot,
+            cancelled: &cancelled,
+            on_event: &channel,
+        };
+        execute_inner(
             &resolved,
             &bin,
             &name,
             "import time\nwhile True:\n    time.sleep(0.05)\n",
             "",
-            &pgid_slot,
-            &cancelled,
-            &channel,
+            &ctx,
         )
         .await
         .expect("execute_inner failed");
@@ -812,6 +801,9 @@ mod tests {
             detect_java_main_class("class Practice { public static void main(String[] a) {} }"),
             "Practice"
         );
-        assert_eq!(detect_java_main_class("String s = \"public class Fake\";"), "Main");
+        assert_eq!(
+            detect_java_main_class("String s = \"public class Fake\";"),
+            "Main"
+        );
     }
 }

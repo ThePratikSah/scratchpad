@@ -16,9 +16,7 @@ pub enum ExecutionPlan {
         run_args: &'static [&'static str],
     },
     /// Execute source file directly via an interpreter / script runner.
-    Interpreted {
-        run_args: &'static [&'static str],
-    },
+    Interpreted { run_args: &'static [&'static str] },
 }
 
 #[derive(Debug, Clone)]
@@ -349,6 +347,9 @@ mod tests {
     fn detects_standard_unix_shell() {
         let detected = detect_all();
         let shell = detected.get("shell").expect("shell language must exist");
-        assert!(shell.primary_bin.is_some(), "zsh or bash should be found on macOS");
+        assert!(
+            shell.primary_bin.is_some(),
+            "zsh or bash should be found on macOS"
+        );
     }
 }
