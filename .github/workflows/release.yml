@@ -30,8 +30,10 @@ jobs:
         include:
           - target: aarch64-apple-darwin
             label: Apple Silicon (M1–M4)
+            alias: Scratchpad_aarch64.dmg
           - target: x86_64-apple-darwin
             label: Intel Mac
+            alias: Scratchpad_x64.dmg
     runs-on: macos-latest
 
     steps:
@@ -84,3 +86,12 @@ jobs:
                xattr -cr /Applications/Scratchpad.app
                ```
             3. Launch **Scratchpad** from Applications or Spotlight (`Cmd+Space`).
+
+      - name: Upload stable latest DMG alias (${{ matrix.label }})
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          DMG_PATH=$(ls src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg | head -n 1)
+          cp "$DMG_PATH" "${{ matrix.alias }}"
+          gh release upload "v${VERSION}" "${{ matrix.alias }}" --clobber
