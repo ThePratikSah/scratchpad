@@ -31,6 +31,8 @@ export interface EditorOptions {
   wordWrap: boolean;
   lineNumbers: boolean;
   highlightActiveLine: boolean;
+  autoCloseBrackets: boolean;
+  autocomplete: boolean;
 }
 
 export type RunEvent =

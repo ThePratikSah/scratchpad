@@ -6,6 +6,16 @@ import {
   keymap,
   lineNumbers,
 } from '@codemirror/view';
+import {
+  acceptCompletion,
+  autocompletion,
+  closeBrackets,
+  closeBracketsKeymap,
+  completeAnyWord,
+  completeFromList,
+  completionKeymap,
+  ifNotIn,
+} from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import {
   HighlightStyle,
@@ -16,6 +26,7 @@ import {
   syntaxHighlighting,
 } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
+import { LANGUAGE_KEYWORDS } from './keywords';
 import type { EditorFontPreset, EditorOptions } from './types';
 
 const FONT_STACKS: Record<EditorFontPreset, string> = {
@@ -191,8 +202,21 @@ async function loadLanguageExtension(languageId: string): Promise<Extension> {
       ext = [];
   }
 
-  loadedLangs.set(languageId, ext);
-  return ext;
+  const extList: Extension[] = [ext];
+  const keywords = LANGUAGE_KEYWORDS[languageId];
+  const wordSource = ifNotIn(['Comment', 'LineComment', 'BlockComment'], completeAnyWord);
+  const sources = [{ autocomplete: wordSource }];
+  if (keywords && keywords.length > 0) {
+    const kwSource = ifNotIn(
+      ['String', 'Comment', 'LineComment', 'BlockComment'],
+      completeFromList(keywords.map((label) => ({ label, type: 'keyword' }))),
+    );
+    sources.unshift({ autocomplete: kwSource });
+  }
+  extList.push(EditorState.languageData.of(() => sources));
+
+  loadedLangs.set(languageId, extList);
+  return extList;
 }
 
 export class ScratchEditor {
@@ -239,6 +263,10 @@ export class ScratchEditor {
         ? [highlightActiveLine(), options.lineNumbers ? highlightActiveLineGutter() : []]
         : [],
       options.wordWrap ? EditorView.lineWrapping : [],
+      options.autoCloseBrackets ? closeBrackets() : [],
+      options.autocomplete
+        ? autocompletion({ activateOnTyping: true, maxRenderedOptions: 18 })
+        : [],
       EditorState.tabSize.of(options.tabSize),
       indentUnit.of(' '.repeat(options.tabSize)),
     ];
@@ -258,7 +286,14 @@ export class ScratchEditor {
         history(),
         indentOnInput(),
         bracketMatching(),
-        keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
+        keymap.of([
+          ...closeBracketsKeymap,
+          ...completionKeymap,
+          { key: 'Tab', run: acceptCompletion },
+          indentWithTab,
+          ...defaultKeymap,
+          ...historyKeymap,
+        ]),
         this.optionsCompartment.of(this.optionsExtension(this.options)),
         this.languageCompartment.of(langExt),
         this.themeCompartment.of(this.themeExtension(this.isDark)),

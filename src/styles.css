@@ -657,3 +657,31 @@ body {
   background: var(--bg-elevated);
   color: var(--text-primary);
 }
+
+.editor-pane .cm-tooltip.cm-tooltip-autocomplete {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+
+.editor-pane .cm-tooltip.cm-tooltip-autocomplete > ul {
+  font-family: var(--editor-font-family);
+  font-size: 12.5px;
+  max-height: 220px;
+}
+
+.editor-pane .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  padding: 3px 8px;
+  color: var(--text-primary);
+}
+
+.editor-pane .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.editor-pane .cm-completionLabel {
+  font-family: var(--editor-font-family);
+}

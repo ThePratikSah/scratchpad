@@ -30,6 +30,8 @@ const tab4Btn = document.getElementById('tab-4-btn') as HTMLButtonElement;
 const wrapToggle = document.getElementById('wrap-toggle') as HTMLInputElement;
 const lineNumToggle = document.getElementById('linenum-toggle') as HTMLInputElement;
 const activeLineToggle = document.getElementById('activeline-toggle') as HTMLInputElement;
+const bracketsToggle = document.getElementById('brackets-toggle') as HTMLInputElement;
+const autocompleteToggle = document.getElementById('autocomplete-toggle') as HTMLInputElement;
 const workspaceEl = document.getElementById('workspace') as HTMLElement;
 const editorPaneEl = document.getElementById('editor-pane') as HTMLElement;
 const splitResizerEl = document.getElementById('split-resizer') as HTMLDivElement;
@@ -75,6 +77,8 @@ const DEFAULT_EDITOR_OPTIONS: EditorOptions = {
   wordWrap: false,
   lineNumbers: true,
   highlightActiveLine: true,
+  autoCloseBrackets: true,
+  autocomplete: true,
 };
 
 function loadEditorOptions(): EditorOptions {
@@ -105,6 +109,14 @@ function loadEditorOptions(): EditorOptions {
         typeof parsed.highlightActiveLine === 'boolean'
           ? parsed.highlightActiveLine
           : DEFAULT_EDITOR_OPTIONS.highlightActiveLine,
+      autoCloseBrackets:
+        typeof parsed.autoCloseBrackets === 'boolean'
+          ? parsed.autoCloseBrackets
+          : DEFAULT_EDITOR_OPTIONS.autoCloseBrackets,
+      autocomplete:
+        typeof parsed.autocomplete === 'boolean'
+          ? parsed.autocomplete
+          : DEFAULT_EDITOR_OPTIONS.autocomplete,
     };
   } catch {
     return { ...DEFAULT_EDITOR_OPTIONS };
@@ -143,6 +155,8 @@ function syncOptionsUi(): void {
   wrapToggle.checked = editorOptions.wordWrap;
   lineNumToggle.checked = editorOptions.lineNumbers;
   activeLineToggle.checked = editorOptions.highlightActiveLine;
+  bracketsToggle.checked = editorOptions.autoCloseBrackets;
+  autocompleteToggle.checked = editorOptions.autocomplete;
   statusIndentEl.textContent = `Spaces: ${editorOptions.tabSize}`;
 }
 
@@ -633,6 +647,14 @@ lineNumToggle.addEventListener('change', () => {
 
 activeLineToggle.addEventListener('change', () => {
   updateEditorOptions({ highlightActiveLine: activeLineToggle.checked });
+});
+
+bracketsToggle.addEventListener('change', () => {
+  updateEditorOptions({ autoCloseBrackets: bracketsToggle.checked });
+});
+
+autocompleteToggle.addEventListener('change', () => {
+  updateEditorOptions({ autocomplete: autocompleteToggle.checked });
 });
 
 statusIndentEl.addEventListener('click', () => {
