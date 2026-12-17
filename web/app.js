@@ -1,4 +1,7 @@
-const RELEASES_PAGE = 'https://github.com/ThePratikSah/scratchpad/releases/latest';
+const DEFAULT_ARM64_URL =
+  'https://github.com/ThePratikSah/scratchpad/releases/latest/download/Scratchpad_aarch64.dmg';
+const DEFAULT_X64_URL =
+  'https://github.com/ThePratikSah/scratchpad/releases/latest/download/Scratchpad_x64.dmg';
 const RELEASES_API = 'https://api.github.com/repos/ThePratikSah/scratchpad/releases/latest';
 
 const DEMO_SHEETS = [
@@ -263,10 +266,10 @@ const archButtons = document.querySelectorAll('.arch-btn');
 let selectedArch = 'arm64';
 const releaseState = {
   version: '0.1.0',
-  arm64Url: RELEASES_PAGE,
-  x64Url: RELEASES_PAGE,
-  arm64Name: 'Scratchpad_0.1.0_aarch64.dmg',
-  x64Name: 'Scratchpad_0.1.0_x64.dmg',
+  arm64Url: DEFAULT_ARM64_URL,
+  x64Url: DEFAULT_X64_URL,
+  arm64Name: 'Scratchpad_aarch64.dmg',
+  x64Name: 'Scratchpad_x64.dmg',
   arm64Size: '1.82 MiB',
   x64Size: '~1.9 MiB',
 };
@@ -277,8 +280,14 @@ function renderDownloadCta() {
   const file = isArm ? releaseState.arm64Name : releaseState.x64Name;
   const size = isArm ? releaseState.arm64Size : releaseState.x64Size;
 
-  if (heroDownloadBtn) heroDownloadBtn.href = url;
-  if (navDownloadBtn) navDownloadBtn.href = url;
+  if (heroDownloadBtn) {
+    heroDownloadBtn.href = url;
+    heroDownloadBtn.setAttribute('download', file);
+  }
+  if (navDownloadBtn) {
+    navDownloadBtn.href = url;
+    navDownloadBtn.setAttribute('download', file);
+  }
   if (heroDownloadLabel) {
     heroDownloadLabel.textContent = isArm ? 'Download for Apple Silicon' : 'Download for Intel Mac';
   }
@@ -315,19 +324,15 @@ async function hydrateReleaseLinks() {
 
     for (const asset of assets) {
       const name = String(asset.name || '');
-      if (name.endsWith('aarch64.dmg')) {
-        releaseState.arm64Url = asset.browser_download_url;
-        releaseState.arm64Name = name;
+      if (name === 'Scratchpad_aarch64.dmg' || name.endsWith('aarch64.dmg')) {
         releaseState.arm64Size = `${(asset.size / (1024 * 1024)).toFixed(2)} MiB`;
-      } else if (name.endsWith('x64.dmg') || name.endsWith('x86_64.dmg')) {
-        releaseState.x64Url = asset.browser_download_url;
-        releaseState.x64Name = name;
+      } else if (name === 'Scratchpad_x64.dmg' || name.endsWith('x64.dmg') || name.endsWith('x86_64.dmg')) {
         releaseState.x64Size = `${(asset.size / (1024 * 1024)).toFixed(2)} MiB`;
       }
     }
     renderDownloadCta();
   } catch {
-    // Keep graceful fallback to /releases/latest
+    // Keep stable /releases/latest/download/ URLs as fallback
   }
 }
 
