@@ -25,6 +25,9 @@ const settingsBackdropEl = document.getElementById('settings-modal-backdrop') as
 const closeSettingsBtn = document.getElementById('close-settings-btn') as HTMLButtonElement;
 const shortcutsBackdropEl = document.getElementById('shortcuts-modal-backdrop') as HTMLDivElement;
 const closeShortcutsBtn = document.getElementById('close-shortcuts-btn') as HTMLButtonElement;
+const switcherBackdropEl = document.getElementById('switcher-modal-backdrop') as HTMLDivElement;
+const switcherInputEl = document.getElementById('switcher-input') as HTMLInputElement;
+const switcherListEl = document.getElementById('switcher-list') as HTMLDivElement;
 const fontDecBtn = document.getElementById('font-dec-btn') as HTMLButtonElement;
 const fontIncBtn = document.getElementById('font-inc-btn') as HTMLButtonElement;
 const fontSizeValEl = document.getElementById('font-size-val') as HTMLSpanElement;
@@ -231,13 +234,53 @@ async function flushSaveNow(): Promise<void> {
   }
 }
 
-function setStatus(text: string, tone: 'neutral' | 'ok' | 'err' | 'warn' = 'neutral'): void {
+type StatusTone = 'neutral' | 'ok' | 'err' | 'warn';
+type OutputKind = 'stdout' | 'stderr' | 'info';
+
+interface SheetOutputState {
+  chunks: Array<{ kind: OutputKind; text: string }>;
+  totalChars: number;
+  statusText: string;
+  statusTone: StatusTone;
+}
+
+const MAX_DISPLAY_CHARS = 500_000;
+const outputBySheet = new Map<string, SheetOutputState>();
+let currentRunSheetId = '';
+let switcherSelectedIdx = 0;
+
+function getOutputState(sheetId: string): SheetOutputState {
+  let state = outputBySheet.get(sheetId);
+  if (!state) {
+    state = {
+      chunks: [],
+      totalChars: 0,
+      statusText: 'Ready',
+      statusTone: 'neutral',
+    };
+    outputBySheet.set(sheetId, state);
+  }
+  return state;
+}
+
+function renderStatus(text: string, tone: StatusTone = 'neutral'): void {
   runStatusEl.textContent = text;
   runStatusEl.className = 'status-text';
   statusDotEl.className = 'status-dot';
   if (tone !== 'neutral') {
     runStatusEl.classList.add(tone);
     statusDotEl.classList.add(tone);
+  }
+}
+
+function setStatus(text: string, tone: StatusTone = 'neutral', sheetId = activeSheetId): void {
+  if (sheetId) {
+    const state = getOutputState(sheetId);
+    state.statusText = text;
+    state.statusTone = tone;
+  }
+  if (!sheetId || sheetId === activeSheetId) {
+    renderStatus(text, tone);
   }
 }
 
@@ -360,7 +403,23 @@ async function switchSheet(sheetId: string): Promise<void> {
   updateStdinIndicator();
   renderTabs();
   renderLanguageSelect();
+  renderSheetOutput(target.id);
   await editor.setSheet(target.id, target.code, target.languageId);
+}
+
+function nextScratchTitle(): string {
+  const used = new Set<number>();
+  for (const s of sheets) {
+    const match = /^Scratch (\d+)$/.exec(s.title);
+    if (match) {
+      used.add(Number(match[1]));
+    }
+  }
+  let n = 1;
+  while (used.has(n)) {
+    n += 1;
+  }
+  return `Scratch ${n}`;
 }
 
 async function createNewSheet(): Promise<void> {
@@ -369,11 +428,10 @@ async function createNewSheet(): Promise<void> {
   const langId = current?.languageId ?? languages.find((l) => l.available)?.id ?? 'cpp';
   const langInfo = getLanguageInfo(langId);
 
-  const nextNum = sheets.length + 1;
   const id = `sheet-${Date.now()}`;
   const sheet: ScratchSheet = {
     id,
-    title: `Scratch ${nextNum}`,
+    title: nextScratchTitle(),
     languageId: langId,
     code: langInfo?.starterCode ?? '',
     stdin: '',
@@ -400,6 +458,8 @@ async function closeSheet(sheetId: string): Promise<void> {
     editor.replaceContent(only.code);
     stdinInputEl.value = '';
     updateStdinIndicator();
+    clearOutput('Press ⌘↵ to run with your local toolchain.', only.id);
+    setStatus('Ready', 'neutral', only.id);
     renderTabs();
     scheduleSave(only);
     return;
@@ -407,6 +467,7 @@ async function closeSheet(sheetId: string): Promise<void> {
 
   sheets.splice(index, 1);
   editor.deleteCachedSheet(sheetId);
+  outputBySheet.delete(sheetId);
   await invoke('delete_sheet', { id: sheetId });
 
   if (activeSheetId === sheetId) {
@@ -417,7 +478,7 @@ async function closeSheet(sheetId: string): Promise<void> {
   }
 }
 
-function clearOutput(placeholder = 'Output cleared.'): void {
+function renderEmptyOutput(placeholder: string): void {
   outputLogEl.innerHTML = '';
   const empty = document.createElement('div');
   empty.className = 'output-empty';
@@ -425,17 +486,72 @@ function clearOutput(placeholder = 'Output cleared.'): void {
   outputLogEl.appendChild(empty);
 }
 
-function appendOutput(text: string, kind: 'stdout' | 'stderr' | 'info'): void {
+function renderSheetOutput(sheetId: string): void {
+  const state = getOutputState(sheetId);
+  renderStatus(state.statusText, state.statusTone);
+
+  if (state.chunks.length === 0) {
+    renderEmptyOutput('Press ⌘↵ to run with your local toolchain.');
+    return;
+  }
+
+  outputLogEl.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  for (const chunk of state.chunks) {
+    const span = document.createElement('span');
+    span.className = `chunk-${chunk.kind}`;
+    span.textContent = chunk.text;
+    frag.appendChild(span);
+  }
+  outputLogEl.appendChild(frag);
+  outputLogEl.scrollTop = outputLogEl.scrollHeight;
+}
+
+function clearOutput(placeholder = 'Output cleared.', sheetId = activeSheetId): void {
+  if (sheetId) {
+    const state = getOutputState(sheetId);
+    state.chunks = [];
+    state.totalChars = 0;
+  }
+  if (!sheetId || sheetId === activeSheetId) {
+    renderEmptyOutput(placeholder);
+  }
+}
+
+function appendOutput(text: string, kind: OutputKind, sheetId = activeSheetId): void {
+  if (!text) return;
+  const state = getOutputState(sheetId);
+  if (state.totalChars >= MAX_DISPLAY_CHARS) {
+    return;
+  }
+  const allowed = Math.min(text.length, MAX_DISPLAY_CHARS - state.totalChars);
+  const clipped = allowed < text.length ? text.slice(0, allowed) : text;
+  state.totalChars += clipped.length;
+
+  const lastStateChunk = state.chunks[state.chunks.length - 1];
+  if (lastStateChunk && lastStateChunk.kind === kind) {
+    lastStateChunk.text += clipped;
+  } else {
+    state.chunks.push({ kind, text: clipped });
+  }
+
+  if (sheetId !== activeSheetId) return;
+
   const empty = outputLogEl.querySelector('.output-empty');
   if (empty) empty.remove();
 
   const shouldScroll =
     outputLogEl.scrollHeight - outputLogEl.scrollTop - outputLogEl.clientHeight < 40;
 
-  const span = document.createElement('span');
-  span.className = `chunk-${kind}`;
-  span.textContent = text;
-  outputLogEl.appendChild(span);
+  const lastDomNode = outputLogEl.lastElementChild;
+  if (lastDomNode && lastDomNode.className === `chunk-${kind}`) {
+    lastDomNode.textContent = (lastDomNode.textContent ?? '') + clipped;
+  } else {
+    const span = document.createElement('span');
+    span.className = `chunk-${kind}`;
+    span.textContent = clipped;
+    outputLogEl.appendChild(span);
+  }
 
   if (shouldScroll) {
     outputLogEl.scrollTop = outputLogEl.scrollHeight;
@@ -461,10 +577,15 @@ async function runActiveSheet(): Promise<void> {
     applyOutputVisible(true);
   }
 
-  flushSaveNow();
-  outputLogEl.innerHTML = '';
+  const targetSheetId = sheet.id;
+  currentRunSheetId = targetSheetId;
+  await flushSaveNow();
+  clearOutput('', targetSheetId);
+  if (targetSheetId === activeSheetId) {
+    outputLogEl.innerHTML = '';
+  }
   setRunningUi(true);
-  setStatus('Starting...', 'warn');
+  setStatus('Starting...', 'warn', targetSheetId);
 
   const channel = new Channel<RunEvent>();
   channel.onmessage = (event) => {
@@ -474,15 +595,19 @@ async function runActiveSheet(): Promise<void> {
         break;
       case 'phase':
         if (event.runId !== currentRunId) return;
-        setStatus(event.phase === 'compiling' ? 'Compiling...' : 'Running...', 'warn');
+        setStatus(
+          event.phase === 'compiling' ? 'Compiling...' : 'Running...',
+          'warn',
+          targetSheetId,
+        );
         break;
       case 'stdout':
         if (event.runId !== currentRunId) return;
-        appendOutput(event.text, 'stdout');
+        appendOutput(event.text, 'stdout', targetSheetId);
         break;
       case 'stderr':
         if (event.runId !== currentRunId) return;
-        appendOutput(event.text, 'stderr');
+        appendOutput(event.text, 'stderr', targetSheetId);
         break;
       case 'finished': {
         if (event.runId !== currentRunId) return;
@@ -492,20 +617,20 @@ async function runActiveSheet(): Promise<void> {
             ? `compiled ${event.compileMs}ms • ${event.runMs}ms`
             : `${event.runMs}ms`;
         if (event.cancelled) {
-          setStatus(`Stopped • ${timing}`, 'warn');
-          appendOutput('\n[Process stopped]\n', 'info');
+          setStatus(`Stopped • ${timing}`, 'warn', targetSheetId);
+          appendOutput('\n[Process stopped]\n', 'info', targetSheetId);
         } else if (event.exitCode === 0) {
-          setStatus(`Exited 0 • ${timing}`, 'ok');
+          setStatus(`Exited 0 • ${timing}`, 'ok', targetSheetId);
         } else {
-          setStatus(`Exited ${event.exitCode ?? '?'} • ${timing}`, 'err');
+          setStatus(`Exited ${event.exitCode ?? '?'} • ${timing}`, 'err', targetSheetId);
         }
         break;
       }
       case 'error':
         if (event.runId !== currentRunId) return;
         setRunningUi(false);
-        setStatus('Error', 'err');
-        appendOutput(`${event.message}\n`, 'stderr');
+        setStatus('Error', 'err', targetSheetId);
+        appendOutput(`${event.message}\n`, 'stderr', targetSheetId);
         break;
     }
   };
@@ -519,14 +644,14 @@ async function runActiveSheet(): Promise<void> {
     });
   } catch (err) {
     setRunningUi(false);
-    setStatus('Error', 'err');
-    appendOutput(`${String(err)}\n`, 'stderr');
+    setStatus('Error', 'err', targetSheetId);
+    appendOutput(`${String(err)}\n`, 'stderr', targetSheetId);
   }
 }
 
 async function stopActiveRun(): Promise<void> {
   if (!isRunning) return;
-  setStatus('Stopping...', 'warn');
+  setStatus('Stopping...', 'warn', currentRunSheetId || activeSheetId);
   await invoke('stop_run');
 }
 
@@ -611,10 +736,110 @@ function setModalOpen(
 function closeAllModals(refocusEditor = false): void {
   setModalOpen(settingsBackdropEl, settingsBtn, false);
   setModalOpen(shortcutsBackdropEl, shortcutsBtn, false);
+  switcherBackdropEl.classList.add('hidden');
   if (refocusEditor) {
     editor.focus();
   }
 }
+
+function getFilteredSheets(): ScratchSheet[] {
+  const q = switcherInputEl.value.trim().toLowerCase();
+  if (!q) return sheets;
+  return sheets.filter((s) => {
+    const lang = getLanguageInfo(s.languageId);
+    return (
+      s.title.toLowerCase().includes(q) ||
+      (lang?.name.toLowerCase().includes(q) ?? false) ||
+      (lang?.extension.toLowerCase().includes(q) ?? false)
+    );
+  });
+}
+
+function renderSwitcherList(): void {
+  const items = getFilteredSheets();
+  if (items.length === 0) {
+    switcherListEl.innerHTML = '<div class="switcher-empty">No matching sheets</div>';
+    return;
+  }
+  switcherSelectedIdx = Math.max(0, Math.min(switcherSelectedIdx, items.length - 1));
+  switcherListEl.innerHTML = '';
+
+  items.forEach((sheet, idx) => {
+    const row = document.createElement('div');
+    row.className = `switcher-item${idx === switcherSelectedIdx ? ' active' : ''}`;
+    row.setAttribute('role', 'option');
+    row.setAttribute('aria-selected', String(idx === switcherSelectedIdx));
+
+    const title = document.createElement('span');
+    title.className = 'switcher-item-title';
+    title.textContent = sheet.title;
+
+    const meta = document.createElement('span');
+    meta.className = 'switcher-item-meta';
+    const lang = getLanguageInfo(sheet.languageId);
+    meta.textContent = lang ? `${lang.name} (.${lang.extension})` : sheet.languageId;
+
+    row.addEventListener('click', () => {
+      closeAllModals(false);
+      void switchSheet(sheet.id);
+    });
+
+    row.append(title, meta);
+    switcherListEl.appendChild(row);
+  });
+}
+
+function openQuickSwitcher(): void {
+  const isAlreadyOpen = !switcherBackdropEl.classList.contains('hidden');
+  if (isAlreadyOpen) {
+    closeAllModals(true);
+    return;
+  }
+  closeAllModals(false);
+  switcherInputEl.value = '';
+  switcherSelectedIdx = Math.max(
+    0,
+    sheets.findIndex((s) => s.id === activeSheetId),
+  );
+  renderSwitcherList();
+  switcherBackdropEl.classList.remove('hidden');
+  switcherInputEl.focus();
+}
+
+switcherBackdropEl.addEventListener('click', (e) => {
+  if (e.target === switcherBackdropEl) {
+    closeAllModals(true);
+  }
+});
+
+switcherInputEl.addEventListener('input', () => {
+  switcherSelectedIdx = 0;
+  renderSwitcherList();
+});
+
+switcherInputEl.addEventListener('keydown', (e) => {
+  const items = getFilteredSheets();
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (items.length > 0) {
+      switcherSelectedIdx = (switcherSelectedIdx + 1) % items.length;
+      renderSwitcherList();
+    }
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (items.length > 0) {
+      switcherSelectedIdx = (switcherSelectedIdx - 1 + items.length) % items.length;
+      renderSwitcherList();
+    }
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    const chosen = items[switcherSelectedIdx];
+    if (chosen) {
+      closeAllModals(false);
+      void switchSheet(chosen.id);
+    }
+  }
+});
 
 function toggleModal(backdrop: HTMLDivElement, trigger: HTMLButtonElement): void {
   const isCurrentlyOpen = !backdrop.classList.contains('hidden');
@@ -764,7 +989,8 @@ window.addEventListener(
   (e) => {
     const anyModalOpen =
       !settingsBackdropEl.classList.contains('hidden') ||
-      !shortcutsBackdropEl.classList.contains('hidden');
+      !shortcutsBackdropEl.classList.contains('hidden') ||
+      !switcherBackdropEl.classList.contains('hidden');
 
     if (e.key === 'Escape' && anyModalOpen) {
       e.preventDefault();
@@ -788,6 +1014,10 @@ window.addEventListener(
       e.preventDefault();
       e.stopPropagation();
       void createNewSheet();
+    } else if (key === 'p') {
+      e.preventDefault();
+      e.stopPropagation();
+      openQuickSwitcher();
     } else if (key === 'w') {
       e.preventDefault();
       e.stopPropagation();
@@ -852,6 +1082,7 @@ async function init(): Promise<void> {
     updateStdinIndicator();
     renderTabs();
     renderLanguageSelect();
+    renderSheetOutput(active.id);
     await editor.setSheet(active.id, active.code, active.languageId);
   }
 }

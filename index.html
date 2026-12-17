@@ -210,8 +210,16 @@
               <span class="shortcut-keys"><kbd>⌘</kbd><kbd>N</kbd></span>
             </div>
             <div class="shortcut-row">
+              <span class="shortcut-desc">Quick sheet switcher</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>P</kbd></span>
+            </div>
+            <div class="shortcut-row">
               <span class="shortcut-desc">Close sheet</span>
               <span class="shortcut-keys"><kbd>⌘</kbd><kbd>W</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span class="shortcut-desc">Find &amp; replace</span>
+              <span class="shortcut-keys"><kbd>⌘</kbd><kbd>F</kbd></span>
             </div>
             <div class="shortcut-row">
               <span class="shortcut-desc">Show / hide Output panel</span>
@@ -242,6 +250,28 @@
               <span class="shortcut-keys"><kbd>Tab</kbd></span>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div id="switcher-modal-backdrop" class="modal-backdrop hidden">
+        <div
+          id="switcher-modal"
+          class="modal switcher-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quick sheet switcher"
+        >
+          <div class="switcher-input-wrap">
+            <input
+              id="switcher-input"
+              type="text"
+              class="switcher-input"
+              placeholder="Jump to sheet by name or language..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <div id="switcher-list" class="switcher-list" role="listbox"></div>
         </div>
       </div>
 

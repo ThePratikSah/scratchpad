@@ -17,6 +17,7 @@ import {
   ifNotIn,
 } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { search, searchKeymap } from '@codemirror/search';
 import {
   HighlightStyle,
   StreamLanguage,
@@ -291,9 +292,11 @@ export class ScratchEditor {
         history(),
         indentOnInput(),
         bracketMatching(),
+        search({ top: true }),
         keymap.of([
           ...closeBracketsKeymap,
           ...completionKeymap,
+          ...searchKeymap,
           { key: 'Tab', run: acceptCompletion },
           indentWithTab,
           ...defaultKeymap,
