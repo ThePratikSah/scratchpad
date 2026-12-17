@@ -1,0 +1,710 @@
+import './styles.css';
+import { Channel, invoke } from '@tauri-apps/api/core';
+import { ScratchEditor } from './editor';
+import type {
+  EditorFontPreset,
+  EditorOptions,
+  LanguageInfo,
+  RunEvent,
+  ScratchSheet,
+  WorkspaceData,
+} from './types';
+
+const tabsListEl = document.getElementById('tabs-list') as HTMLDivElement;
+const newSheetBtn = document.getElementById('new-sheet-btn') as HTMLButtonElement;
+const languageSelect = document.getElementById('language-select') as HTMLSelectElement;
+const refreshLangsBtn = document.getElementById('refresh-langs-btn') as HTMLButtonElement;
+const runBtn = document.getElementById('run-btn') as HTMLButtonElement;
+const runBtnLabel = document.getElementById('run-btn-label') as HTMLSpanElement;
+const layoutToggleBtn = document.getElementById('layout-toggle-btn') as HTMLButtonElement;
+const themeToggleBtn = document.getElementById('theme-toggle-btn') as HTMLButtonElement;
+const settingsBtn = document.getElementById('settings-btn') as HTMLButtonElement;
+const settingsPopoverEl = document.getElementById('settings-popover') as HTMLDivElement;
+const fontDecBtn = document.getElementById('font-dec-btn') as HTMLButtonElement;
+const fontIncBtn = document.getElementById('font-inc-btn') as HTMLButtonElement;
+const fontSizeValEl = document.getElementById('font-size-val') as HTMLSpanElement;
+const fontFamilySelect = document.getElementById('font-family-select') as HTMLSelectElement;
+const tab2Btn = document.getElementById('tab-2-btn') as HTMLButtonElement;
+const tab4Btn = document.getElementById('tab-4-btn') as HTMLButtonElement;
+const wrapToggle = document.getElementById('wrap-toggle') as HTMLInputElement;
+const lineNumToggle = document.getElementById('linenum-toggle') as HTMLInputElement;
+const activeLineToggle = document.getElementById('activeline-toggle') as HTMLInputElement;
+const workspaceEl = document.getElementById('workspace') as HTMLElement;
+const editorPaneEl = document.getElementById('editor-pane') as HTMLElement;
+const splitResizerEl = document.getElementById('split-resizer') as HTMLDivElement;
+const outputPaneEl = document.getElementById('output-pane') as HTMLElement;
+const runStatusEl = document.getElementById('run-status') as HTMLSpanElement;
+const stdinToggleBtn = document.getElementById('stdin-toggle-btn') as HTMLButtonElement;
+const clearOutputBtn = document.getElementById('clear-output-btn') as HTMLButtonElement;
+const stdinDrawerEl = document.getElementById('stdin-drawer') as HTMLDivElement;
+const stdinInputEl = document.getElementById('stdin-input') as HTMLTextAreaElement;
+const outputLogEl = document.getElementById('output-log') as HTMLDivElement;
+
+let languages: LanguageInfo[] = [];
+let sheets: ScratchSheet[] = [];
+let activeSheetId = '';
+let isRunning = false;
+let currentRunId = 0;
+let saveTimer: number | null = null;
+let editingTabId: string | null = null;
+
+const storedTheme = localStorage.getItem('scratchpad-theme');
+let isDark =
+  storedTheme !== null
+    ? storedTheme === 'dark'
+    : window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+const storedLayout = localStorage.getItem('scratchpad-layout');
+let splitLayout: 'right' | 'bottom' = storedLayout === 'bottom' ? 'bottom' : 'right';
+
+const DEFAULT_EDITOR_OPTIONS: EditorOptions = {
+  fontSize: 14,
+  fontFamily: 'system',
+  tabSize: 4,
+  wordWrap: false,
+  lineNumbers: true,
+  highlightActiveLine: true,
+};
+
+function loadEditorOptions(): EditorOptions {
+  try {
+    const raw = localStorage.getItem('scratchpad-editor-options');
+    if (!raw) return { ...DEFAULT_EDITOR_OPTIONS };
+    const parsed = JSON.parse(raw) as Partial<EditorOptions>;
+    return {
+      fontSize:
+        typeof parsed.fontSize === 'number'
+          ? Math.max(11, Math.min(24, Math.round(parsed.fontSize)))
+          : DEFAULT_EDITOR_OPTIONS.fontSize,
+      fontFamily:
+        parsed.fontFamily === 'sf-mono' ||
+        parsed.fontFamily === 'menlo' ||
+        parsed.fontFamily === 'jetbrains' ||
+        parsed.fontFamily === 'system'
+          ? parsed.fontFamily
+          : DEFAULT_EDITOR_OPTIONS.fontFamily,
+      tabSize: parsed.tabSize === 2 || parsed.tabSize === 4 ? parsed.tabSize : 4,
+      wordWrap:
+        typeof parsed.wordWrap === 'boolean' ? parsed.wordWrap : DEFAULT_EDITOR_OPTIONS.wordWrap,
+      lineNumbers:
+        typeof parsed.lineNumbers === 'boolean'
+          ? parsed.lineNumbers
+          : DEFAULT_EDITOR_OPTIONS.lineNumbers,
+      highlightActiveLine:
+        typeof parsed.highlightActiveLine === 'boolean'
+          ? parsed.highlightActiveLine
+          : DEFAULT_EDITOR_OPTIONS.highlightActiveLine,
+    };
+  } catch {
+    return { ...DEFAULT_EDITOR_OPTIONS };
+  }
+}
+
+let editorOptions: EditorOptions = loadEditorOptions();
+
+function applyTheme(dark: boolean): void {
+  isDark = dark;
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  localStorage.setItem('scratchpad-theme', dark ? 'dark' : 'light');
+  editor?.setTheme(dark);
+}
+
+function applyLayout(layout: 'right' | 'bottom'): void {
+  splitLayout = layout;
+  workspaceEl.classList.toggle('split-right', layout === 'right');
+  workspaceEl.classList.toggle('split-bottom', layout === 'bottom');
+  outputPaneEl.style.flexBasis = '';
+  localStorage.setItem('scratchpad-layout', layout);
+}
+
+function syncOptionsUi(): void {
+  fontSizeValEl.textContent = `${editorOptions.fontSize}px`;
+  fontFamilySelect.value = editorOptions.fontFamily;
+  tab2Btn.classList.toggle('active', editorOptions.tabSize === 2);
+  tab4Btn.classList.toggle('active', editorOptions.tabSize === 4);
+  wrapToggle.checked = editorOptions.wordWrap;
+  lineNumToggle.checked = editorOptions.lineNumbers;
+  activeLineToggle.checked = editorOptions.highlightActiveLine;
+}
+
+function updateEditorOptions(patch: Partial<EditorOptions>): void {
+  editorOptions = {
+    ...editorOptions,
+    ...patch,
+    fontSize: Math.max(11, Math.min(24, patch.fontSize ?? editorOptions.fontSize)),
+  };
+  localStorage.setItem('scratchpad-editor-options', JSON.stringify(editorOptions));
+  editor.setOptions(editorOptions);
+  syncOptionsUi();
+}
+
+const editor = new ScratchEditor(editorPaneEl, isDark, editorOptions, (code) => {
+  const sheet = getActiveSheet();
+  if (!sheet) return;
+  sheet.code = code;
+  sheet.updatedAt = Date.now();
+  scheduleSave(sheet);
+});
+
+applyTheme(isDark);
+applyLayout(splitLayout);
+syncOptionsUi();
+
+function getActiveSheet(): ScratchSheet | undefined {
+  return sheets.find((s) => s.id === activeSheetId);
+}
+
+function getLanguageInfo(id: string): LanguageInfo | undefined {
+  return languages.find((l) => l.id === id);
+}
+
+function scheduleSave(sheet: ScratchSheet): void {
+  if (saveTimer !== null) {
+    window.clearTimeout(saveTimer);
+  }
+  const snapshot = { ...sheet };
+  saveTimer = window.setTimeout(() => {
+    saveTimer = null;
+    void invoke('save_sheet', { sheet: snapshot });
+  }, 300);
+}
+
+function flushSaveNow(): void {
+  if (saveTimer !== null) {
+    window.clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  const sheet = getActiveSheet();
+  if (sheet) {
+    void invoke('save_sheet', { sheet });
+  }
+}
+
+function setStatus(text: string, tone: 'neutral' | 'ok' | 'err' | 'warn' = 'neutral'): void {
+  runStatusEl.textContent = text;
+  runStatusEl.className = 'status-pill';
+  if (tone !== 'neutral') {
+    runStatusEl.classList.add(tone);
+  }
+}
+
+function renderLanguageSelect(): void {
+  const active = getActiveSheet();
+  languageSelect.innerHTML = '';
+
+  for (const lang of languages) {
+    const opt = document.createElement('option');
+    opt.value = lang.id;
+    opt.textContent = lang.available
+      ? `${lang.name} (${lang.resolvedTool})`
+      : `${lang.name} (not found)`;
+    languageSelect.appendChild(opt);
+  }
+
+  if (active) {
+    languageSelect.value = active.languageId;
+  }
+}
+
+function renderTabs(): void {
+  tabsListEl.innerHTML = '';
+
+  for (const sheet of sheets) {
+    const tab = document.createElement('div');
+    tab.className = `tab${sheet.id === activeSheetId ? ' active' : ''}`;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-selected', String(sheet.id === activeSheetId));
+
+    if (editingTabId === sheet.id) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'tab-title-input';
+      input.value = sheet.title;
+      const commit = () => {
+        const next = input.value.trim();
+        if (next) {
+          sheet.title = next;
+          sheet.updatedAt = Date.now();
+          scheduleSave(sheet);
+        }
+        editingTabId = null;
+        renderTabs();
+        editor.focus();
+      };
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commit();
+        } else if (e.key === 'Escape') {
+          editingTabId = null;
+          renderTabs();
+          editor.focus();
+        }
+      });
+      tab.appendChild(input);
+      tabsListEl.appendChild(tab);
+      input.focus();
+      input.select();
+      continue;
+    }
+
+    const titleSpan = document.createElement('span');
+    titleSpan.textContent = sheet.title;
+
+    const extSpan = document.createElement('span');
+    extSpan.className = 'tab-ext';
+    const langInfo = getLanguageInfo(sheet.languageId);
+    extSpan.textContent = langInfo ? `.${langInfo.extension}` : '';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'tab-close';
+    closeBtn.textContent = '×';
+    closeBtn.title = 'Close sheet (⌘W)';
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      void closeSheet(sheet.id);
+    });
+
+    tab.addEventListener('click', () => {
+      if (sheet.id !== activeSheetId) {
+        void switchSheet(sheet.id);
+      }
+    });
+    tab.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      editingTabId = sheet.id;
+      renderTabs();
+    });
+
+    tab.append(titleSpan, extSpan, closeBtn);
+    tabsListEl.appendChild(tab);
+  }
+}
+
+async function switchSheet(sheetId: string): Promise<void> {
+  flushSaveNow();
+  const target = sheets.find((s) => s.id === sheetId);
+  if (!target) return;
+
+  activeSheetId = target.id;
+  void invoke('set_active_sheet', { id: target.id });
+
+  stdinInputEl.value = target.stdin;
+  updateStdinIndicator();
+  renderTabs();
+  renderLanguageSelect();
+  await editor.setSheet(target.id, target.code, target.languageId);
+}
+
+async function createNewSheet(): Promise<void> {
+  flushSaveNow();
+  const current = getActiveSheet();
+  const langId = current?.languageId ?? languages.find((l) => l.available)?.id ?? 'cpp';
+  const langInfo = getLanguageInfo(langId);
+
+  const nextNum = sheets.length + 1;
+  const id = `sheet-${Date.now()}`;
+  const sheet: ScratchSheet = {
+    id,
+    title: `Scratch ${nextNum}`,
+    languageId: langId,
+    code: langInfo?.starterCode ?? '',
+    stdin: '',
+    updatedAt: Date.now(),
+  };
+
+  sheets.push(sheet);
+  await invoke('save_sheet', { sheet });
+  await switchSheet(sheet.id);
+}
+
+async function closeSheet(sheetId: string): Promise<void> {
+  const index = sheets.findIndex((s) => s.id === sheetId);
+  if (index === -1) return;
+
+  if (sheets.length === 1) {
+    // Reset the last sheet to a clean rough page instead of leaving an empty window.
+    const only = sheets[0];
+    const langInfo = getLanguageInfo(only.languageId);
+    only.title = 'Scratch 1';
+    only.code = langInfo?.starterCode ?? '';
+    only.stdin = '';
+    only.updatedAt = Date.now();
+    editor.replaceContent(only.code);
+    stdinInputEl.value = '';
+    updateStdinIndicator();
+    renderTabs();
+    scheduleSave(only);
+    return;
+  }
+
+  sheets.splice(index, 1);
+  editor.deleteCachedSheet(sheetId);
+  await invoke('delete_sheet', { id: sheetId });
+
+  if (activeSheetId === sheetId) {
+    const next = sheets[Math.min(index, sheets.length - 1)];
+    await switchSheet(next.id);
+  } else {
+    renderTabs();
+  }
+}
+
+function clearOutput(placeholder = 'Output cleared.'): void {
+  outputLogEl.innerHTML = '';
+  const empty = document.createElement('div');
+  empty.className = 'output-empty';
+  empty.textContent = placeholder;
+  outputLogEl.appendChild(empty);
+}
+
+function appendOutput(text: string, kind: 'stdout' | 'stderr' | 'info'): void {
+  const empty = outputLogEl.querySelector('.output-empty');
+  if (empty) empty.remove();
+
+  const shouldScroll =
+    outputLogEl.scrollHeight - outputLogEl.scrollTop - outputLogEl.clientHeight < 40;
+
+  const span = document.createElement('span');
+  span.className = `chunk-${kind}`;
+  span.textContent = text;
+  outputLogEl.appendChild(span);
+
+  if (shouldScroll) {
+    outputLogEl.scrollTop = outputLogEl.scrollHeight;
+  }
+}
+
+function setRunningUi(running: boolean): void {
+  isRunning = running;
+  runBtn.classList.toggle('running', running);
+  const icon = runBtn.querySelector('.run-icon');
+  if (icon) icon.textContent = running ? '■' : '▶';
+  runBtnLabel.textContent = running ? 'Stop' : 'Run';
+  const kbd = runBtn.querySelector('kbd');
+  if (kbd) kbd.textContent = running ? '⌘.' : '⌘↵';
+  runBtn.title = running ? 'Stop execution (⌘.)' : 'Run code (⌘↵)';
+}
+
+async function runActiveSheet(): Promise<void> {
+  const sheet = getActiveSheet();
+  if (!sheet) return;
+
+  flushSaveNow();
+  outputLogEl.innerHTML = '';
+  setRunningUi(true);
+  setStatus('Starting...', 'warn');
+
+  const channel = new Channel<RunEvent>();
+  channel.onmessage = (event) => {
+    switch (event.type) {
+      case 'started':
+        currentRunId = event.runId;
+        break;
+      case 'phase':
+        if (event.runId !== currentRunId) return;
+        setStatus(event.phase === 'compiling' ? 'Compiling...' : 'Running...', 'warn');
+        break;
+      case 'stdout':
+        if (event.runId !== currentRunId) return;
+        appendOutput(event.text, 'stdout');
+        break;
+      case 'stderr':
+        if (event.runId !== currentRunId) return;
+        appendOutput(event.text, 'stderr');
+        break;
+      case 'finished': {
+        if (event.runId !== currentRunId) return;
+        setRunningUi(false);
+        const timing =
+          event.compileMs !== null
+            ? `compiled ${event.compileMs}ms • ${event.runMs}ms`
+            : `${event.runMs}ms`;
+        if (event.cancelled) {
+          setStatus(`Stopped • ${timing}`, 'warn');
+          appendOutput('\n[Process stopped]\n', 'info');
+        } else if (event.exitCode === 0) {
+          setStatus(`Exited 0 • ${timing}`, 'ok');
+        } else {
+          setStatus(`Exited ${event.exitCode ?? '?'} • ${timing}`, 'err');
+        }
+        break;
+      }
+      case 'error':
+        if (event.runId !== currentRunId) return;
+        setRunningUi(false);
+        setStatus('Error', 'err');
+        appendOutput(`${event.message}\n`, 'stderr');
+        break;
+    }
+  };
+
+  try {
+    await invoke('run_code', {
+      languageId: sheet.languageId,
+      code: sheet.code,
+      stdinText: sheet.stdin,
+      onEvent: channel,
+    });
+  } catch (err) {
+    setRunningUi(false);
+    setStatus('Error', 'err');
+    appendOutput(`${String(err)}\n`, 'stderr');
+  }
+}
+
+async function stopActiveRun(): Promise<void> {
+  if (!isRunning) return;
+  setStatus('Stopping...', 'warn');
+  await invoke('stop_run');
+}
+
+function updateStdinIndicator(): void {
+  const hasInput = stdinInputEl.value.length > 0;
+  stdinToggleBtn.textContent = hasInput ? 'Input •' : 'Input';
+}
+
+// Event listeners
+newSheetBtn.addEventListener('click', () => void createNewSheet());
+
+languageSelect.addEventListener('change', () => {
+  const sheet = getActiveSheet();
+  if (!sheet) return;
+  const oldInfo = getLanguageInfo(sheet.languageId);
+  const newLangId = languageSelect.value;
+  const newInfo = getLanguageInfo(newLangId);
+
+  // If the user hasn't modified the starter template yet, swap to the new language's starter template.
+  const currentCode = editor.getCode();
+  const isUntouchedStarter =
+    currentCode.trim() === '' || (oldInfo && currentCode === oldInfo.starterCode);
+
+  sheet.languageId = newLangId;
+  sheet.updatedAt = Date.now();
+
+  if (isUntouchedStarter && newInfo) {
+    sheet.code = newInfo.starterCode;
+    editor.replaceContent(newInfo.starterCode);
+  }
+
+  void editor.setLanguage(newLangId);
+  renderTabs();
+  scheduleSave(sheet);
+});
+
+refreshLangsBtn.addEventListener('click', async () => {
+  languages = await invoke<LanguageInfo[]>('refresh_languages');
+  renderLanguageSelect();
+  setStatus('Toolchains refreshed', 'ok');
+});
+
+runBtn.addEventListener('click', () => {
+  if (isRunning) {
+    void stopActiveRun();
+  } else {
+    void runActiveSheet();
+  }
+});
+
+layoutToggleBtn.addEventListener('click', () => {
+  applyLayout(splitLayout === 'right' ? 'bottom' : 'right');
+});
+
+themeToggleBtn.addEventListener('click', () => {
+  applyTheme(!isDark);
+});
+
+function toggleSettingsPopover(force?: boolean): void {
+  const willShow =
+    typeof force === 'boolean' ? force : settingsPopoverEl.classList.contains('hidden');
+  settingsPopoverEl.classList.toggle('hidden', !willShow);
+  settingsBtn.classList.toggle('active', willShow);
+  settingsBtn.setAttribute('aria-expanded', String(willShow));
+}
+
+settingsBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleSettingsPopover();
+});
+
+settingsPopoverEl.addEventListener('click', (e) => {
+  e.stopPropagation();
+});
+
+document.addEventListener('click', () => {
+  if (!settingsPopoverEl.classList.contains('hidden')) {
+    toggleSettingsPopover(false);
+  }
+});
+
+fontDecBtn.addEventListener('click', () => {
+  updateEditorOptions({ fontSize: editorOptions.fontSize - 1 });
+});
+
+fontIncBtn.addEventListener('click', () => {
+  updateEditorOptions({ fontSize: editorOptions.fontSize + 1 });
+});
+
+fontFamilySelect.addEventListener('change', () => {
+  updateEditorOptions({ fontFamily: fontFamilySelect.value as EditorFontPreset });
+});
+
+tab2Btn.addEventListener('click', () => {
+  updateEditorOptions({ tabSize: 2 });
+});
+
+tab4Btn.addEventListener('click', () => {
+  updateEditorOptions({ tabSize: 4 });
+});
+
+wrapToggle.addEventListener('change', () => {
+  updateEditorOptions({ wordWrap: wrapToggle.checked });
+});
+
+lineNumToggle.addEventListener('change', () => {
+  updateEditorOptions({ lineNumbers: lineNumToggle.checked });
+});
+
+activeLineToggle.addEventListener('change', () => {
+  updateEditorOptions({ highlightActiveLine: activeLineToggle.checked });
+});
+
+stdinToggleBtn.addEventListener('click', () => {
+  const willShow = stdinDrawerEl.classList.contains('hidden');
+  stdinDrawerEl.classList.toggle('hidden', !willShow);
+  stdinToggleBtn.classList.toggle('active', willShow);
+  if (willShow) {
+    stdinInputEl.focus();
+  }
+});
+
+stdinInputEl.addEventListener('input', () => {
+  const sheet = getActiveSheet();
+  if (!sheet) return;
+  sheet.stdin = stdinInputEl.value;
+  sheet.updatedAt = Date.now();
+  updateStdinIndicator();
+  scheduleSave(sheet);
+});
+
+clearOutputBtn.addEventListener('click', () => {
+  clearOutput();
+  setStatus('Ready');
+});
+
+// Resizable split divider
+splitResizerEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  splitResizerEl.classList.add('dragging');
+  const rect = workspaceEl.getBoundingClientRect();
+
+  const onMove = (ev: PointerEvent) => {
+    if (splitLayout === 'right') {
+      const outputWidth = rect.right - ev.clientX;
+      const clamped = Math.max(200, Math.min(rect.width - 200, outputWidth));
+      outputPaneEl.style.flexBasis = `${clamped}px`;
+    } else {
+      const outputHeight = rect.bottom - ev.clientY;
+      const clamped = Math.max(120, Math.min(rect.height - 140, outputHeight));
+      outputPaneEl.style.flexBasis = `${clamped}px`;
+    }
+  };
+
+  const onUp = () => {
+    splitResizerEl.classList.remove('dragging');
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+  };
+
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+});
+
+// Global macOS keyboard shortcuts (capture phase so they work inside CodeMirror too)
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.key === 'Escape' && !settingsPopoverEl.classList.contains('hidden')) {
+      e.preventDefault();
+      toggleSettingsPopover(false);
+      editor.focus();
+      return;
+    }
+
+    if (!e.metaKey) return;
+    const key = e.key.toLowerCase();
+
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      void runActiveSheet();
+    } else if (e.key === '.') {
+      e.preventDefault();
+      e.stopPropagation();
+      void stopActiveRun();
+    } else if (key === 'n' || key === 't') {
+      e.preventDefault();
+      e.stopPropagation();
+      void createNewSheet();
+    } else if (key === 'w') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (activeSheetId) void closeSheet(activeSheetId);
+    } else if (key === 'k') {
+      e.preventDefault();
+      e.stopPropagation();
+      clearOutput();
+      setStatus('Ready');
+    } else if (key === 's') {
+      e.preventDefault();
+      e.stopPropagation();
+      flushSaveNow();
+      setStatus('Saved', 'ok');
+    } else if (e.key === ',' ) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleSettingsPopover();
+    } else if (e.key === '=' || e.key === '+') {
+      e.preventDefault();
+      e.stopPropagation();
+      updateEditorOptions({ fontSize: editorOptions.fontSize + 1 });
+    } else if (e.key === '-') {
+      e.preventDefault();
+      e.stopPropagation();
+      updateEditorOptions({ fontSize: editorOptions.fontSize - 1 });
+    } else if (e.key === '0') {
+      e.preventDefault();
+      e.stopPropagation();
+      updateEditorOptions({ fontSize: DEFAULT_EDITOR_OPTIONS.fontSize });
+    }
+  },
+  { capture: true },
+);
+
+window.addEventListener('beforeunload', () => {
+  flushSaveNow();
+});
+
+async function init(): Promise<void> {
+  const [detectedLangs, workspace] = await Promise.all([
+    invoke<LanguageInfo[]>('list_languages'),
+    invoke<WorkspaceData>('load_workspace'),
+  ]);
+
+  languages = detectedLangs;
+  sheets = workspace.sheets;
+  activeSheetId = workspace.activeSheetId;
+
+  const active = getActiveSheet() ?? sheets[0];
+  if (active) {
+    activeSheetId = active.id;
+    stdinInputEl.value = active.stdin;
+    updateStdinIndicator();
+    renderTabs();
+    renderLanguageSelect();
+    await editor.setSheet(active.id, active.code, active.languageId);
+  }
+}
+
+void init();

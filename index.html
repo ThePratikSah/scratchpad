@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scratchpad</title>
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="topbar" data-tauri-drag-region>
+        <div class="traffic-spacer" data-tauri-drag-region></div>
+
+        <div class="tabs-wrap" data-tauri-drag-region>
+          <div id="tabs-list" class="tabs-list" role="tablist" aria-label="Scratch sheets"></div>
+          <button
+            id="new-sheet-btn"
+            class="icon-btn"
+            title="New sheet (⌘N)"
+            aria-label="New sheet"
+          >
+            +
+          </button>
+        </div>
+
+        <div class="controls" data-tauri-drag-region>
+          <div class="lang-group">
+            <select
+              id="language-select"
+              class="lang-select"
+              title="Select language"
+              aria-label="Language"
+            ></select>
+            <button
+              id="refresh-langs-btn"
+              class="icon-btn subtle"
+              title="Rescan local compilers/runtimes"
+              aria-label="Rescan local toolchains"
+            >
+              ↻
+            </button>
+          </div>
+
+          <button id="run-btn" class="run-btn" title="Run code (⌘↵)">
+            <span class="run-icon">▶</span>
+            <span id="run-btn-label">Run</span>
+            <kbd>⌘↵</kbd>
+          </button>
+
+          <button
+            id="layout-toggle-btn"
+            class="icon-btn subtle"
+            title="Toggle split layout"
+            aria-label="Toggle split layout"
+          >
+            ◫
+          </button>
+
+          <button
+            id="theme-toggle-btn"
+            class="icon-btn subtle"
+            title="Toggle light/dark theme"
+            aria-label="Toggle theme"
+          >
+            ◐
+          </button>
+
+          <button
+            id="settings-btn"
+            class="icon-btn subtle"
+            title="Editor options (⌘,)"
+            aria-label="Editor options"
+            aria-expanded="false"
+            aria-controls="settings-popover"
+          >
+            ⚙
+          </button>
+        </div>
+      </header>
+
+      <div id="settings-popover" class="settings-popover hidden" role="dialog" aria-label="Editor options">
+        <div class="settings-row">
+          <span class="settings-label">Font Size</span>
+          <div class="stepper">
+            <button id="font-dec-btn" class="stepper-btn" title="Decrease font size (⌘-)">−</button>
+            <span id="font-size-val" class="stepper-val">14px</span>
+            <button id="font-inc-btn" class="stepper-btn" title="Increase font size (⌘+)">+</button>
+          </div>
+        </div>
+
+        <div class="settings-row">
+          <label for="font-family-select" class="settings-label">Font</label>
+          <select id="font-family-select" class="settings-select">
+            <option value="system">System Mono</option>
+            <option value="sf-mono">SF Mono</option>
+            <option value="menlo">Menlo</option>
+            <option value="jetbrains">JetBrains Mono</option>
+          </select>
+        </div>
+
+        <div class="settings-row">
+          <span class="settings-label">Tab Size</span>
+          <div class="segmented" role="group" aria-label="Tab size">
+            <button id="tab-2-btn" class="seg-btn" data-tab-size="2">2</button>
+            <button id="tab-4-btn" class="seg-btn" data-tab-size="4">4</button>
+          </div>
+        </div>
+
+        <label class="settings-row clickable">
+          <span class="settings-label">Word Wrap</span>
+          <input id="wrap-toggle" type="checkbox" class="settings-check" />
+        </label>
+
+        <label class="settings-row clickable">
+          <span class="settings-label">Line Numbers</span>
+          <input id="linenum-toggle" type="checkbox" class="settings-check" />
+        </label>
+
+        <label class="settings-row clickable">
+          <span class="settings-label">Highlight Active Line</span>
+          <input id="activeline-toggle" type="checkbox" class="settings-check" />
+        </label>
+      </div>
+
+      <main id="workspace" class="workspace split-right">
+        <section id="editor-pane" class="editor-pane"></section>
+
+        <div id="split-resizer" class="split-resizer" role="separator"></div>
+
+        <section id="output-pane" class="output-pane">
+          <div class="output-header">
+            <div class="output-title-group">
+              <span class="output-title">Output</span>
+              <span id="run-status" class="status-pill">Ready</span>
+            </div>
+
+            <div class="output-actions">
+              <button
+                id="stdin-toggle-btn"
+                class="text-btn"
+                title="Toggle standard input (stdin)"
+              >
+                Input
+              </button>
+              <button
+                id="clear-output-btn"
+                class="text-btn"
+                title="Clear output (⌘K)"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <div id="stdin-drawer" class="stdin-drawer hidden">
+            <label for="stdin-input" class="stdin-label">stdin</label>
+            <textarea
+              id="stdin-input"
+              class="stdin-input"
+              rows="3"
+              spellcheck="false"
+              placeholder="Program input piped to stdin on Run..."
+            ></textarea>
+          </div>
+
+          <div id="output-log" class="output-log" aria-live="polite">
+            <div class="output-empty">Press ⌘↵ to run with your local toolchain.</div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
