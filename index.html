@@ -7,10 +7,10 @@
   </head>
   <body>
     <div id="app" class="app">
-      <header class="topbar" data-tauri-drag-region>
-        <div class="traffic-spacer" data-tauri-drag-region></div>
+      <header class="topbar" data-tauri-drag-region="deep">
+        <div class="traffic-spacer"></div>
 
-        <div class="tabs-wrap" data-tauri-drag-region>
+        <div class="tabs-wrap">
           <div class="tab-actions">
             <button
               id="new-sheet-btn"
@@ -47,7 +47,7 @@
           <div id="tabs-list" class="tabs-list" role="tablist" aria-label="Scratch sheets"></div>
         </div>
 
-        <div class="controls" data-tauri-drag-region>
+        <div class="controls">
           <div class="lang-group">
             <select
               id="language-select"
