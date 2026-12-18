@@ -4,7 +4,7 @@
 
 Think of the rough notebook you used in school or college for quick math, algorithm practice, and throwaway ideas, built for programming. Open Scratchpad, pick a language, write a snippet, and run it against the compilers or interpreters already installed on your Mac. No project folders, no `Cargo.toml` / `package.json` boilerplate, no bundled runtimes, and no heavy IDE startup lag.
 
-Built with **Rust + Tauri v2** and **CodeMirror 6** (`~3.48 MiB` `.app` bundle / `1.82 MiB` `.dmg` installer).
+Built with **Rust + Tauri v2** and **CodeMirror 6** (`~3.48 MiB` `.app` bundle / `2.22 MiB` `.dmg` installer).
 
 ---
 
