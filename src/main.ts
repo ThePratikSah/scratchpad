@@ -328,8 +328,11 @@ function renderLanguageSelect(): void {
 }
 
 function isSheetModified(sheet: ScratchSheet): boolean {
+  if (sheet.savedCode !== undefined && sheet.savedCode !== null) {
+    return sheet.code !== sheet.savedCode;
+  }
   if (sheet.filePath) {
-    return sheet.code !== (sheet.savedCode ?? '');
+    return sheet.code !== '';
   }
   const starter = getLanguageInfo(sheet.languageId)?.starterCode ?? '';
   return sheet.code !== starter && sheet.code.trim() !== '';
@@ -589,13 +592,44 @@ async function openFileFromDisk(): Promise<void> {
   }
 }
 
+async function saveScratchSheet(sheet: ScratchSheet): Promise<void> {
+  if (sheet.id === activeSheetId) {
+    sheet.code = editor.getCode();
+  }
+  const codeToSave = sheet.code;
+  const prevSavedCode = sheet.savedCode;
+  const prevUpdatedAt = sheet.updatedAt;
+
+  sheet.savedCode = codeToSave;
+  sheet.updatedAt = Date.now();
+  if (saveTimer !== null) {
+    window.clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+
+  try {
+    await invoke('save_sheet', {
+      sheet: { ...sheet, code: codeToSave, savedCode: codeToSave },
+    });
+    statusSaveEl.textContent = 'Saved';
+    syncTabDirtyIndicator(sheet.id);
+    setStatus('Saved', 'ok', sheet.id);
+  } catch (err) {
+    sheet.savedCode = prevSavedCode;
+    sheet.updatedAt = prevUpdatedAt;
+    syncTabDirtyIndicator(sheet.id);
+    setStatus(String(err), 'err', sheet.id);
+  }
+}
+
 async function saveSheetToDisk(sheet: ScratchSheet, forceDialog: boolean): Promise<boolean> {
   try {
     if (sheet.id === activeSheetId) {
       sheet.code = editor.getCode();
     }
+    const codeToSave = sheet.code;
     const saved = await invoke<SavedFileResult | null>('save_source_file', {
-      code: sheet.code,
+      code: codeToSave,
       languageId: sheet.languageId,
       defaultTitle: sheet.title,
       existingPath: sheet.filePath ?? null,
@@ -606,7 +640,7 @@ async function saveSheetToDisk(sheet: ScratchSheet, forceDialog: boolean): Promi
     }
 
     sheet.filePath = saved.path;
-    sheet.savedCode = sheet.code;
+    sheet.savedCode = codeToSave;
     sheet.title = saved.title;
     sheet.updatedAt = Date.now();
 
@@ -926,6 +960,9 @@ languageSelect.addEventListener('change', () => {
 
   if (isUntouchedStarter && newInfo) {
     sheet.code = newInfo.starterCode;
+    if (!sheet.filePath) {
+      sheet.savedCode = undefined;
+    }
     editor.replaceContent(newInfo.starterCode);
   }
 
@@ -1289,13 +1326,13 @@ window.addEventListener(
       e.preventDefault();
       e.stopPropagation();
       const active = getActiveSheet();
+      if (!active) return;
       if (e.shiftKey) {
-        if (active) void saveSheetToDisk(active, true);
-      } else if (active?.filePath) {
+        void saveSheetToDisk(active, true);
+      } else if (active.filePath) {
         void saveSheetToDisk(active, false);
       } else {
-        void flushSaveNow();
-        setStatus('Saved', 'ok');
+        void saveScratchSheet(active);
       }
     } else if (e.key === ',') {
       e.preventDefault();
